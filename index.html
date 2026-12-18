@@ -337,6 +337,31 @@ dialog::backdrop{background:#0008}
   </div>
   <div>
     <div class="card">
+      <h2>Sinkron keluarga</h2>
+      <p class="small muted" id="syncStat" style="margin:4px 0 12px"></p>
+      <form id="syncForm" style="display:grid;gap:10px">
+        <div><label for="syUrl">URL web app Google Sheets</label><input id="syUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></div>
+        <div><label for="syKey">Kode keluarga</label><input id="syKey" type="text" placeholder="sama dengan KUNCI di skrip" autocomplete="off"></div>
+        <button class="btn" type="submit">Hubungkan</button>
+      </form>
+      <div id="syncOn" style="display:grid;gap:10px">
+        <button class="btn" type="button" id="sySync">Sinkron sekarang</button>
+        <button class="btn ghost" type="button" id="syInvite">Salin tautan untuk HP istri</button>
+        <button class="btn red" type="button" id="syOff">Putuskan sinkron di HP ini</button>
+      </div>
+      <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;min-height:32px">Cara setup (sekali saja, sekitar 5 menit)</summary>
+        <ol class="small" style="padding-left:20px;margin:8px 0;display:grid;gap:6px">
+          <li>Di laptop, buka sheets.new untuk membuat Google Sheet baru, beri nama "Keuangan Keluarga".</li>
+          <li>Menu Extensions → Apps Script. Hapus isi Code.gs, lalu tempel kode dari tombol di bawah.</li>
+          <li>Ganti <b>GANTI-INI</b> di baris KUNCI dengan kode rahasia keluarga, minimal 8 huruf/angka. Simpan.</li>
+          <li>Klik Deploy → New deployment → ikon roda → Web app. Execute as: Me, Who has access: Anyone. Klik Deploy dan izinkan akses.</li>
+          <li>Salin Web app URL, tempel di kolom atas beserta kode keluarga, lalu Hubungkan.</li>
+          <li>Tekan "Salin tautan untuk HP istri" dan kirim lewat WhatsApp. Istri cukup membuka tautan itu.</li>
+        </ol>
+        <button class="btn ghost sm" type="button" id="syCode">Salin kode skrip</button>
+      </details>
+    </div>
+    <div class="card">
       <h2>Cadangan & pindah perangkat</h2>
       <p class="small muted" style="margin:4px 0 12px">Data tersimpan di browser perangkat ini saja. Unduh cadangan rutin, lalu pulihkan di HP pasangan atau laptop untuk memindahkan data.</p>
       <div style="display:grid;gap:10px">
@@ -454,7 +479,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const blank=()=>({v:2,rate:1e6/2937,show:'IDR',people:['Suami','Istri'],months:6,mult:25,ret:6,
   accounts:[{id:'cash-egp',name:'Tunai Pound',type:'tunai',cur:'EGP',init:0},{id:'cash-idr',name:'Tunai Rupiah',type:'tunai',cur:'IDR',init:0},
    {id:'acc1',name:'Bank 1',type:'bank',cur:'IDR',init:0},{id:'acc2',name:'Bank 2',type:'bank',cur:'IDR',init:0},{id:'acc3',name:'Bank Mesir',type:'bank',cur:'EGP',init:0},{id:'acc4',name:'Dompet digital',type:'ewallet',cur:'EGP',init:0}],
-  tx:[],budget:{},assets:[],backupAt:null});
+  tx:[],budget:{},assets:[],backupAt:null,del:{}});
 let S=blank();
 try{const c=localStorage.getItem(KEY);if(c){S=Object.assign(blank(),JSON.parse(c));if(S.rate===340.51)S.rate=1e6/2937}}catch(e){}
 const per1jt=r=>(1e6/r).toLocaleString('id-ID',{maximumFractionDigits:2});
@@ -478,7 +503,25 @@ const shiftM=(m,n)=>{let [y,mm]=m.split('-').map(Number);mm+=n;while(mm<1){mm+=1
 const mName=m=>BULAN[+m.slice(5)-1]+' '+m.slice(0,4);
 const accBy=id=>S.accounts.find(a=>a.id===id);
 
-function save(msg,undo){LV++;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Gagal menyimpan di perangkat ini')}render();if(msg)toast(msg,undo)}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Gagal menyimpan di perangkat ini')}}
+function save(msg,undo){LV++;stamp();persist();render();if(msg)toast(msg,undo);syncSoon()}
+// ---- sync support: stamp changed records, tombstone deleted ones ----
+const SK=['rate','people','months','mult','ret','budget'],COLS=['tx','accounts','assets'];
+const bare=x=>{const y={...x};delete y.u;return JSON.stringify(y)};
+let P=null,dirty=false;
+function snapMaps(){const m={};for(const c of COLS){m[c]={};for(const x of S[c]||[])m[c][x.id]=bare(x)}m.s=JSON.stringify(SK.map(k=>S[k]));return m}
+function stamp(){if(!P){P=snapMaps();return}const now=Date.now();S.del=S.del||{};
+  for(const c of COLS){const seen=new Set();for(const x of S[c]){seen.add(x.id);if(P[c][x.id]!==bare(x)){x.u=now;dirty=true}}
+    for(const id in P[c])if(!seen.has(id)){S.del[id]=now;dirty=true}}
+  if(JSON.stringify(SK.map(k=>S[k]))!==P.s){S.su=now;dirty=true}
+  P=snapMaps()}
+function merge(a,b){const r=JSON.parse(JSON.stringify(a||{})),del={};
+  for(const d of [a&&a.del,b&&b.del])for(const k in d||{})del[k]=Math.max(del[k]||0,d[k]);
+  for(const c of COLS){const list=(r[c]||[]).slice(),idx={};list.forEach((x,i)=>idx[x.id]=i);
+    for(const x of (b&&b[c])||[]){if(!(x.id in idx)){idx[x.id]=list.length;list.push(x)}else if((x.u||0)>(list[idx[x.id]].u||0))list[idx[x.id]]=x}
+    r[c]=list.filter(x=>!(del[x.id]&&del[x.id]>=(x.u||0)))}
+  r.del=del;if(b&&(b.su||0)>(r.su||0)){for(const k of SK)if(k in b)r[k]=b[k];r.su=b.su}r.v=2;return r}
+
 const snap=()=>JSON.stringify(S);
 const restore=s=>()=>{S=JSON.parse(s);save('Dikembalikan')};
 
@@ -776,7 +819,7 @@ $('bCsv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   download('transaksi-'+today()+'.csv','\ufeff'+rows.map(r=>r.map(q).join(';')).join('\n'),'text/csv')};
 $('bImport').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.tx)||!Array.isArray(d.accounts))throw 0;
   ask('Ganti data di perangkat ini dengan isi file cadangan ('+d.tx.length+' transaksi, '+d.accounts.length+' akun)?',()=>{const u=snap();S=Object.assign(blank(),d);save('Data dipulihkan',restore(u))})}catch(err){toast('File ini bukan cadangan yang valid')}};
-$('bReset').onclick=()=>ask('Hapus semua transaksi, akun, anggaran, dan harta di perangkat ini? Unduh cadangan dulu kalau ragu.',()=>{const u=snap();S=Object.assign(blank(),{rate:S.rate,people:S.people,show:S.show});save('Semua data dihapus',restore(u))});
+$('bReset').onclick=()=>ask('Hapus semua transaksi, akun, anggaran, dan harta? Kalau sinkron aktif, data di HP lain juga ikut terhapus. Unduh cadangan dulu kalau ragu.',()=>{const u=snap();S=Object.assign(blank(),{rate:S.rate,people:S.people,show:S.show});save('Semua data dihapus',restore(u))});
 $('bSample').onclick=()=>ask('Tambahkan contoh data? Bisa dibatalkan lewat Urungkan, atau hapus semua data nanti.',()=>{const u=snap();sample();save('Contoh data ditambahkan',restore(u))});
 function sample(){const P=S.people,A=S.accounts,cE=A.find(a=>a.cur==='EGP'&&a.type==='tunai')||A[0],cI=A.find(a=>a.cur==='IDR'&&a.type!=='tunai')||A[0],bE=A.find(a=>a.cur==='EGP'&&a.type!=='tunai')||cE;
   const add=(d,t,a,acc,k,w,n,x)=>S.tx.push(Object.assign({id:uid(),ts:Date.now()+S.tx.length,d,t,a,c:acc.cur,acc:acc.id,k,w,n,r:S.rate},x||{}));
@@ -811,7 +854,7 @@ function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.sl
 addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
 document.querySelector('#nav a[href="#riwayat"]').addEventListener('click',()=>{hA='';renderHist()});
 // pull to refresh
-async function doRefresh(){try{await fetch(location.pathname,{cache:'reload'});await fetch('manifest.json',{cache:'reload'})}catch(e){}location.reload()}
+async function doRefresh(){try{if(SC)await sync();await fetch(location.pathname,{cache:'reload'});await fetch('manifest.json',{cache:'reload'})}catch(e){}location.reload()}
 {const P=$('ptr'),TH=80;let y0=null,dy=0,busy=false;
  const open=()=>[...document.querySelectorAll('dialog')].some(d=>d.open);
  addEventListener('touchstart',e=>{if(busy||open()||scrollY>0||e.touches.length>1){y0=null;return}y0=e.touches[0].clientY;dy=0},{passive:true});
@@ -821,6 +864,40 @@ async function doRefresh(){try{await fetch(location.pathname,{cache:'reload'});a
    if(dy*.5>=TH){busy=true;P.style.transform='translate(-50%,20px)';P.classList.add('spin');
      doRefresh()}
    else{P.style.transform='translate(-50%,-70px)';P.classList.remove('go')}},{passive:true});}
+// ---- sync client ----
+const SKEY='keuangan-keluarga-sync';let SC=null;try{SC=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
+const saveSC=()=>{try{SC?localStorage.setItem(SKEY,JSON.stringify(SC)):localStorage.removeItem(SKEY)}catch(e){}};
+let syncing=false,again=false,sTm=null,sErr='';
+function syncSoon(){if(!SC)return;clearTimeout(sTm);sTm=setTimeout(()=>sync(),1200)}
+const payload=()=>{const o=JSON.parse(JSON.stringify(S));delete o.show;delete o.backupAt;return o};
+async function call(state){const r=await fetch(SC.url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:SC.k,state})});
+  const j=await r.json();if(!j.ok)throw new Error(j.error==='kunci'?'Kode keluarga salah':'Server menolak');return j.state||{}}
+function adopt(st){const m=merge(st,payload());const differs=JSON.stringify(m)!==JSON.stringify(merge(st,{}));
+  const keep={show:S.show,backupAt:S.backupAt};S=Object.assign(blank(),m,keep);P=snapMaps();LV++;persist();render();if(differs){dirty=true;syncSoon()}}
+async function sync(manual){if(!SC)return;if(syncing){again=true;return}syncing=true;sErr='';drawSync('Menyinkron…');const send=dirty||!SC.at;dirty=false;
+  try{const st=await call(send?payload():null);adopt(st);SC.at=Date.now();saveSC();if(manual)toast('Tersinkron')}
+  catch(e){dirty=dirty||send;sErr=e.message&&e.message.length<60?e.message:'Tidak bisa terhubung';if(manual)toast('Gagal sinkron: '+sErr)}
+  finally{syncing=false;drawSync();if(again){again=false;syncSoon()}}}
+async function connect(url,k){SC={url,k};drawSync('Menghubungkan…');
+  try{const st=await call(null);const remote=(st.tx||[]).length||(st.assets||[]).length;
+    if(!S.tx.length&&!S.assets.length&&remote){S=Object.assign(blank(),st,{show:S.show,backupAt:S.backupAt});P=snapMaps();LV++;persist();render()}
+    else{const now=Date.now();for(const c of COLS)for(const x of S[c])x.u=now;S.su=now;P=snapMaps();dirty=true;persist()}
+    saveSC();await sync();toast(remote?'Terhubung, data keluarga dimuat':'Terhubung, data HP ini dikirim')}
+  catch(e){SC=null;saveSC();drawSync();toast('Gagal terhubung: '+(e.message||'cek URL dan kode'))}}
+function drawSync(msg){const on=!!SC;$('syncForm').hidden=on;$('syncOn').hidden=!on;
+  $('syncStat').textContent=msg||(!on?'Belum tersambung. Data hanya ada di HP ini.':sErr?'Gagal sinkron terakhir: '+sErr:SC.at?'Tersambung. Terakhir sinkron '+new Date(SC.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'.':'Tersambung.')}
+$('syncForm').onsubmit=e=>{e.preventDefault();const u=$('syUrl').value.trim(),k=$('syKey').value.trim();
+  if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){toast('URL harus dari script.google.com');return}if(k.length<8){toast('Kode keluarga minimal 8 karakter');return}connect(u,k)};
+$('sySync').onclick=()=>sync(true);
+$('syOff').onclick=()=>ask('Putuskan sinkron di HP ini? Data di HP ini tetap ada, tapi tidak ikut berubah lagi.',()=>{SC=null;saveSC();drawSync();toast('Sinkron diputus')});
+$('syInvite').onclick=async()=>{const t=location.origin+location.pathname+'?sync='+btoa(unescape(encodeURIComponent(JSON.stringify({u:SC.url,k:SC.k}))));
+  try{await navigator.clipboard.writeText(t);toast('Tautan disalin, kirim ke istri lewat WhatsApp')}catch(e){toast('Tidak bisa menyalin otomatis')}};
+$('syCode').onclick=async()=>{try{const t=await (await fetch('sync/Code.gs',{cache:'no-store'})).text();await navigator.clipboard.writeText(t);toast('Kode skrip disalin')}catch(e){toast('Gagal menyalin, buka sync/Code.gs di GitHub')}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+setInterval(()=>{if(document.visibilityState==='visible')sync()},60000);
+{const q=new URLSearchParams(location.search).get('sync');if(q){history.replaceState(null,'',location.pathname+location.hash);
+  try{const o=JSON.parse(decodeURIComponent(escape(atob(q))));if(o.u&&o.k)setTimeout(()=>connect(o.u,o.k),300)}catch(e){toast('Tautan sinkron tidak valid')}}}
+P=snapMaps();drawSync();if(SC)setTimeout(()=>sync(),500);
 route();render();
 }
 </script>
