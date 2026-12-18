@@ -135,6 +135,10 @@ nav.bot a[aria-current=page]{color:var(--ink);font-weight:700}
 nav.bot .plus{flex:none;width:60px;height:60px;border-radius:50%;background:var(--lime);color:var(--limeInk);border:0;display:grid;place-items:center;margin:0 4px}
 nav.bot .plus svg{width:28px;height:28px;stroke-width:2.2}
 section[hidden]{display:none}
+.list .it.ord{touch-action:pan-y;background:var(--card);border-radius:16px;padding:10px 8px;position:relative;transition:box-shadow .15s}
+.list .it.ord.drag{z-index:5;box-shadow:0 12px 30px #0003;transition:none}
+.hdl{width:44px;height:44px;display:grid;place-items:center;color:var(--mute);touch-action:none;cursor:grab}
+.hdl svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
 /* ===== Liquid Glass style (Atur > Tampilan) ===== */
 :root[data-style=glass]{
 --bg:light-dark(#e8ebf0,#0d0f14);--card:light-dark(#ffffff8c,#2a2e3866);--soft:light-dark(#ffffff66,#ffffff12);--line:light-dark(#ffffffb3,#ffffff1f);
@@ -359,7 +363,7 @@ dialog::backdrop{background:#0008}
   </div>
   <div class="cols">
     <div>
-      <div class="sec"><h2>Akun tunai, bank & e-wallet</h2></div>
+      <div class="sec"><h2>Akun tunai, bank & e-wallet</h2><button type="button" id="accOrd">Ubah urutan</button></div>
       <div class="card" style="margin-top:0;padding-top:6px"><div class="list" id="accList"></div></div>
       <p class="small muted" style="margin:8px 4px">Saldo akun dihitung otomatis dari saldo awal ditambah semua transaksi. Ketuk akun untuk ubah nama, jenis, atau saldo awal.</p>
     </div>
@@ -680,7 +684,8 @@ function avHTML(a,cls){cls=cls||'';if(a.logo)return `<span class="av ${cls}" sty
   return `<span class="av ${cls}" style="background:${a.type==='tunai'?'#2e8b3d':a.type==='bank'?'#14321b':'#3a6fd8'}">${accIcon(a)}</span>`}
 
 // ------- render -------
-function render(){renderHome();renderHist();renderStat();renderAkun();renderAtur()}
+function ordAcc(){const ix=new Map(S.accounts.map((a,i)=>[a.id,i])),k=a=>a.o??1000+ix.get(a.id);S.accounts.sort((a,b)=>k(a)-k(b))}
+function render(){ordAcc();renderHome();renderHist();renderStat();renderAkun();renderAtur()}
 function txItem(t){const ac=accBy(t.acc),to=accBy(t.to);let title,sub,amt,cls,av,col;
   const time=new Date(t.d+'T00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short'});
   if(t.t==='tf'){title=(ac?ac.name:'?')+' → '+(to?to.name:'?');sub=(t.n||'Transfer')+' · '+time;amt=fmt(t.a,t.c)+(to&&to.cur!==t.c?' → '+fmt(t.a2??t.a,to.cur):'');cls='';av='⇄';col='#475569'}
@@ -804,7 +809,9 @@ $('bars').onclick=e=>{const m=e.target.closest('button')?.dataset.m;if(m){sM=m;r
 // akun
 function renderAkun(){const w=wealth();
   $('nw2').innerHTML=bigHTML(show(w.nw));$('kA').textContent=shortS(w.acc);$('kH').textContent=shortS(w.oth);$('kU').textContent=shortS(w.debt);$('kE').textContent=shortS(w.em);
-  $('accList').innerHTML=S.accounts.map(a=>`<button class="it" type="button" data-acc="${esc(a.id)}">${avHTML(a)}<span><div class="nm">${esc(a.name)}</div><div class="sub">${ATYPE[a.type]} · ${a.cur}${a.cur==='EGP'&&w.b[a.id]>0?' · kurs Rp1 jt = E£'+per1jt(accRate(a.id)):''}${a.em?' · dana darurat':''}</div></span><span class="r"><b class="${w.b[a.id]<0?'neg':''}">${esc(fmt(w.b[a.id],a.cur))}</b>${a.cur!==S.show?`<div class="sub">≈ ${esc(fmtS(toIDR(w.b[a.id],a.cur)))}</div>`:''}</span></button>`).join('');
+  $('accOrd').textContent=accReorder?'Selesai':'Ubah urutan';$('accOrd').style.cssText=accReorder?'color:var(--ink);font-weight:700':'';
+  if(accReorder)$('accList').innerHTML=S.accounts.map(a=>`<div class="it ord" data-oid="${esc(a.id)}">${avHTML(a)}<span><div class="nm">${esc(a.name)}</div><div class="sub">${ATYPE[a.type]} · ${a.cur}</div></span><span class="hdl" aria-label="Geser ${esc(a.name)}"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span></div>`).join('');
+  else $('accList').innerHTML=S.accounts.map(a=>`<button class="it" type="button" data-acc="${esc(a.id)}">${avHTML(a)}<span><div class="nm">${esc(a.name)}</div><div class="sub">${ATYPE[a.type]} · ${a.cur}${a.cur==='EGP'&&w.b[a.id]>0?' · kurs Rp1 jt = E£'+per1jt(accRate(a.id)):''}${a.em?' · dana darurat':''}</div></span><span class="r"><b class="${w.b[a.id]<0?'neg':''}">${esc(fmt(w.b[a.id],a.cur))}</b>${a.cur!==S.show?`<div class="sub">≈ ${esc(fmtS(toIDR(w.b[a.id],a.cur)))}</div>`:''}</span></button>`).join('');
   $('asList').innerHTML=S.assets.length?S.assets.map(x=>`<button class="it" type="button" data-as="${esc(x.id)}"><span class="av" style="background:${x.kind==='utang'?'#d2453b':x.kind==='emas'?'#e08a1e':'#0d7680'}">${esc(initials(KINDS[x.kind]))}</span><span><div class="nm">${esc(x.name)}</div><div class="sub">${KINDS[x.kind]} · ${x.c}</div></span><span class="r"><b class="${x.kind==='utang'?'neg':''}">${x.kind==='utang'?'−':''}${esc(fmt(x.a,x.c))}</b></span></button>`).join('')
     :'<div class="empty small">Belum ada. Tambahkan emas, investasi, atau utang.</div>'}
 
@@ -859,6 +866,21 @@ async function buildReport(P){const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt'
   const blob=doc.output('blob'),file=new File([blob],fname,{type:'application/pdf'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:fname});return fname}catch(e){if(e.name==='AbortError')return fname}}
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fname;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return fname}
+// ---- reorder accounts by dragging the handle
+let accReorder=false;
+$('accOrd').onclick=()=>{accReorder=!accReorder;renderAkun();if(accReorder)toast('Tahan ikon ≡ lalu geser ke atas atau bawah')};
+{let row=null,y0=0,sy=0;
+ $('accList').addEventListener('pointerdown',e=>{const h=e.target.closest('.hdl');if(!h)return;e.preventDefault();row=h.closest('.it');y0=e.clientY;sy=0;row.classList.add('drag');h.setPointerCapture(e.pointerId)});
+ $('accList').addEventListener('pointermove',e=>{if(!row)return;let dy=e.clientY-y0;
+   const prev=row.previousElementSibling,next=row.nextElementSibling;
+   if(next&&dy>next.offsetHeight/2){row.parentNode.insertBefore(next,row);y0+=next.offsetHeight;dy=e.clientY-y0}
+   else if(prev&&dy<-prev.offsetHeight/2){row.parentNode.insertBefore(row,prev);y0-=prev.offsetHeight;dy=e.clientY-y0}
+   row.style.transform=`translateY(${dy}px)`});
+ const end=()=>{if(!row)return;row.classList.remove('drag');row.style.transform='';row=null;
+   const ids=[...$('accList').querySelectorAll('[data-oid]')].map(x=>x.dataset.oid);
+   if(ids.join()===S.accounts.map(a=>a.id).join())return;const u=snap();
+   ids.forEach((id,i)=>{const a=accBy(id);if(a)a.o=i});save('Urutan akun disimpan',restore(u))};
+ $('accList').addEventListener('pointerup',end);$('accList').addEventListener('pointercancel',end)}
 let catT='out';
 function drawCats(){document.querySelectorAll('#catSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ct===catT));
   $('catList').innerHTML=catL(catT).map(k=>`<button type="button" class="chip" data-cedit="${esc(k)}" style="margin:0;border:0;background:var(--bg);color:var(--ink);font-weight:500;cursor:pointer"><span class="av s" style="background:${catColor(k)};width:22px;height:22px;font-size:10px">${esc(initials(k))}</span>${esc(k)}</button>`).join('')}
