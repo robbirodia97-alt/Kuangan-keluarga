@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-style="glass">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
@@ -135,6 +135,28 @@ nav.bot a[aria-current=page]{color:var(--ink);font-weight:700}
 nav.bot .plus{flex:none;width:60px;height:60px;border-radius:50%;background:var(--lime);color:var(--limeInk);border:0;display:grid;place-items:center;margin:0 4px}
 nav.bot .plus svg{width:28px;height:28px;stroke-width:2.2}
 section[hidden]{display:none}
+/* ===== Liquid Glass style (Atur > Tampilan) ===== */
+:root[data-style=glass]{
+--bg:light-dark(#e8ebf0,#0d0f14);--card:light-dark(#ffffff8c,#2a2e3866);--soft:light-dark(#ffffff66,#ffffff12);--line:light-dark(#ffffffb3,#ffffff1f);
+--gEdge:light-dark(#ffffffd9,#ffffff2e);--gHi:light-dark(#ffffff,#ffffff40);
+--shadow:0 10px 30px light-dark(#28324a1a,#00000066),inset 0 1px 0 var(--gHi),inset 0 -1px 1px light-dark(#ffffff80,#ffffff10);
+--bgimg:radial-gradient(60% 40% at 10% 5%,light-dark(#d9e6ff,#1c2a4a) 0,transparent 70%),radial-gradient(50% 35% at 95% 30%,light-dark(#e6f6cf,#1c3320) 0,transparent 70%),radial-gradient(60% 40% at 40% 100%,light-dark(#f4dcec,#3a1d33) 0,transparent 70%),light-dark(#e9ecf1,#0d0f14)}
+:root[data-style=glass] body{background:transparent}
+:root[data-style=glass] body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--bgimg)}
+:root[data-style=glass] dialog:not(.modal){background:var(--bgimg)}
+:root[data-style=glass] :is(.card,.mcard,.acc,.mini,.ic,.pill,nav.bot,.modal,.amtbox,.qa span.b){background:var(--card);border:1px solid var(--gEdge);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}
+:root[data-style=glass] :is(.chips button,.cats button,.accpick button,.quick button,.pad button,.seg){background:var(--soft);border:1px solid var(--gEdge);box-shadow:inset 0 1px 0 var(--gHi),0 2px 8px light-dark(#28324a0d,#0004)}
+:root[data-style=glass] .seg button[aria-pressed=true]{background:light-dark(#ffffffe6,#ffffff26);box-shadow:0 4px 14px light-dark(#28324a1f,#0006),inset 0 1px 0 var(--gHi)}
+:root[data-style=glass] :is(input,select){background:var(--soft);border-color:var(--gEdge);box-shadow:inset 0 1px 2px light-dark(#28324a0f,#0005)}
+:root[data-style=glass] .btn{box-shadow:0 8px 20px light-dark(#7fa83a33,#0006),inset 0 1px 0 #ffffffb0;background:linear-gradient(180deg,#e4fdb0,var(--lime))}
+:root[data-style=glass] .btn.ghost{background:var(--soft);border:1px solid var(--gEdge);box-shadow:inset 0 1px 0 var(--gHi)}
+:root[data-style=glass] nav.bot{border-radius:38px}
+:root[data-style=glass] nav.bot .plus{background:radial-gradient(circle at 50% 30%,light-dark(#ffffff,#6a7080),light-dark(#eef1f5,#2e323c));color:var(--ink);border:1px solid var(--gEdge);box-shadow:0 10px 24px light-dark(#28324a2e,#0008),inset 0 -2px 6px light-dark(#28324a14,#0006),inset 0 2px 0 #fff}
+:root[data-style=glass] .ic{background:radial-gradient(circle at 50% 25%,light-dark(#ffffffe6,#ffffff26),var(--card))}
+:root[data-style=glass] .spend{border:1px solid #ffffff80;box-shadow:0 14px 34px #2e8b3d33,inset 0 1px 0 #ffffffb0}
+:root[data-style=glass] .toast{background:light-dark(#1b1f27d9,#f2f4f8e0);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid #ffffff30}
+:root[data-style=glass] dialog::backdrop{background:#1b1f2766;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+
 .chart{display:grid;grid-template-columns:40px minmax(0,1fr);gap:6px;margin-top:14px}
 .yax{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--mute);height:170px;text-align:right;padding-bottom:22px}
 .bars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;height:170px;align-items:end;background:repeating-linear-gradient(to top,transparent 0 36px,var(--line) 36px 37px);background-size:100% 148px;background-repeat:no-repeat;background-position:top}
