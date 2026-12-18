@@ -184,7 +184,7 @@ dialog::backdrop{background:#0008}
       <button class="qa on" type="button" data-new="out"><span class="b"><svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></span>Keluar</button>
       <button class="qa" type="button" data-new="in"><span class="b"><svg viewBox="0 0 24 24"><path d="M17 7L7 17M15 17H7V9"/></svg></span>Masuk</button>
       <button class="qa" type="button" data-new="tf"><span class="b"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg></span>Transfer</button>
-      <button class="qa" type="button" id="qaRefresh"><span class="b"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></span>Refresh</button>
+      <button class="qa" type="button" data-new="fx"><span class="b" style="font-weight:700;font-size:14px">Rp⇄E£</span>Tukar</button>
     </div>
 
     <div class="sec"><h2>Akun & dompet</h2><a href="#akun">Atur ›</a></div>
@@ -477,7 +477,7 @@ const shiftM=(m,n)=>{let [y,mm]=m.split('-').map(Number);mm+=n;while(mm<1){mm+=1
 const mName=m=>BULAN[+m.slice(5)-1]+' '+m.slice(0,4);
 const accBy=id=>S.accounts.find(a=>a.id===id);
 
-function save(msg,undo){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Gagal menyimpan di perangkat ini')}render();if(msg)toast(msg,undo)}
+function save(msg,undo){LV++;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Gagal menyimpan di perangkat ini')}render();if(msg)toast(msg,undo)}
 const snap=()=>JSON.stringify(S);
 const restore=s=>()=>{S=JSON.parse(s);save('Dikembalikan')};
 
@@ -499,10 +499,26 @@ function bigHTML(v,c){c=c||S.show;const n=v<0;v=Math.abs(v);
   const [i,d]=v.toFixed(2).split('.');return `<span class="cur">E£</span>${n?'−':''}${(+i).toLocaleString('id-ID')}<span class="dec">,${d}</span>`}
 
 // computations
+let LV=0,LC=null;
+function ledger(){if(LC&&LC.v===LV)return LC;const A={};
+  for(const a of S.accounts){const fb=a.cur==='IDR'?1:S.rate;A[a.id]={cur:a.cur,bal:+a.init||0,cost:(+a.init||0)*fb}}
+  const fbr=(c,r)=>c==='IDR'?1:(r||S.rate);
+  const avg=(x,r)=>x&&x.bal>1e-9?x.cost/x.bal:fbr(x?x.cur:'IDR',r);
+  const take=(x,a,r)=>{if(!x)return a*fbr('EGP',r);const v=a*avg(x,r);x.bal-=a;x.cost-=v;if(x.bal<=1e-9)x.cost=x.bal*fbr(x.cur,r);return v};
+  const cost={},txs=[...S.tx].sort((p,q)=>p.d.localeCompare(q.d)||(p.ts||0)-(q.ts||0));
+  for(const t of txs){const x=A[t.acc];
+    if(t.t==='in'){const v=t.c==='IDR'?t.a:t.a*(t.r||S.rate);if(x){x.bal+=t.a;x.cost+=v}cost[t.id]=v}
+    else if(t.t==='out'){cost[t.id]=t.c==='IDR'?t.a:take(x,t.a,t.r);if(t.c==='IDR'&&x){x.bal-=t.a;x.cost-=t.a}}
+    else{const v=t.c==='IDR'?(x&&(x.bal-=t.a,x.cost-=t.a),t.a):take(x,t.a,t.r);const y=A[t.to];const a2=t.a2??t.a;
+      if(y){y.bal+=a2;y.cost+=y.cur==='IDR'?a2:v}cost[t.id]=v}}
+  const rate={};for(const id in A)rate[id]=avg(A[id]);
+  return LC={v:LV,cost,rate}}
+const txIDR=t=>{const c=ledger().cost[t.id];return c==null?txIDR(t):c};
+const accRate=id=>ledger().rate[id]||S.rate;
 function balances(){const b={};for(const a of S.accounts)b[a.id]=+a.init||0;
   for(const t of S.tx){if(t.t==='in'){if(t.acc in b)b[t.acc]+=t.a}else if(t.t==='out'){if(t.acc in b)b[t.acc]-=t.a}else{if(t.acc in b)b[t.acc]-=t.a;if(t.to in b)b[t.to]+=(t.a2??t.a)}}return b}
 function monthStats(m){let i=0,o=0;const cat={},who={},cur={EGP:{i:0,o:0},IDR:{i:0,o:0}};
-  for(const t of S.tx){if(t.t==='tf'||ym(t.d)!==m)continue;const v=toIDR(t.a,t.c,t.r);
+  for(const t of S.tx){if(t.t==='tf'||ym(t.d)!==m)continue;const v=txIDR(t);
     if(t.t==='in'){i+=v;cur[t.c].i+=t.a}else{o+=v;cur[t.c].o+=t.a;cat[t.k]=(cat[t.k]||0)+v;who[t.w]=(who[t.w]||0)+v}}
   return{i,o,cat,who,cur}}
 function avgExpense(){const ms=[];for(let k=1;k<=6&&ms.length<3;k++){const s=monthStats(shiftM(ym(today()),-k));if(s.o>0)ms.push(s.o)}
@@ -540,7 +556,9 @@ const sortTx=l=>l.sort((a,b)=>b.d.localeCompare(a.d)||(b.ts||0)-(a.ts||0));
 
 function renderHome(){
   $('curToggle').textContent=S.show==='IDR'?'Rp':'E£';
-  $('rateTxt').textContent='Rp1 jt = E£'+per1jt(S.rate);
+  {const b=balances();let eb=0,ec=0;for(const a of S.accounts)if(a.cur==='EGP'&&b[a.id]>0){eb+=b[a.id];ec+=b[a.id]*accRate(a.id)}
+   const hasFx=S.tx.some(t=>t.t==='tf'&&accBy(t.acc)?.cur!==accBy(t.to)?.cur);
+   $('rateTxt').textContent=hasFx&&eb>0?'Kurs tukarmu Rp1 jt = E£'+per1jt(ec/eb):'Rp1 jt = E£'+per1jt(S.rate)}
   const w=wealth();$('totBal').innerHTML=bigHTML(show(w.acc));
   const m=ym(today()),s=monthStats(m),net=s.i-s.o;
   const chip=$('monthChip');chip.className='chip'+(net<0?' bad':'');
@@ -549,7 +567,7 @@ function renderHome(){
   // spending card
   $('spLbl').textContent='Pengeluaran '+BULAN[+m.slice(5)-1];$('spAmt').textContent=fmtS(s.o);
   const days=[...Array(7)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-6+k);return ymd(d)});
-  const dv=days.map(d=>S.tx.filter(t=>t.t==='out'&&t.d===d).reduce((a,t)=>a+toIDR(t.a,t.c,t.r),0));const dm=Math.max(1,...dv);
+  const dv=days.map(d=>S.tx.filter(t=>t.t==='out'&&t.d===d).reduce((a,t)=>a+txIDR(t),0));const dm=Math.max(1,...dv);
   $('week').innerHTML=days.map((d,k)=>`<div class="${k===6?'today':''}" title="${esc(fmtS(dv[k]))}"><i style="height:${Math.max(6,dv[k]/dm*100)}%"></i><span>${HARI[new Date(d+'T00:00').getDay()]}</span></div>`).join('');
   const bt=budTotalIDR();
   if(bt){const p=s.o/bt;$('budBar').style.width=Math.min(100,p*100)+'%';$('budL').textContent=Math.round(p*100)+'% dari anggaran '+shortS(bt);$('budR').textContent=s.o<=bt?'Sisa '+shortS(bt-s.o):'Lewat '+shortS(s.o-bt)}
@@ -583,7 +601,7 @@ function renderHist(){
   const av=$('hAcc').value;$('hAcc').innerHTML='<option value="">Semua akun</option>'+S.accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');$('hAcc').value=av;
   const q=$('qSearch').value.trim().toLowerCase();
   const list=sortTx(S.tx.filter(t=>ym(t.d)===hM&&(hF==='all'||t.t===hF||t.c===hF)&&(!av||t.acc===av||t.to===av)&&(!q||[t.n,t.k,t.w,accBy(t.acc)?.name,accBy(t.to)?.name].join(' ').toLowerCase().includes(q))));
-  let i=0,o=0;for(const t of list){if(t.t==='in')i+=toIDR(t.a,t.c,t.r);if(t.t==='out')o+=toIDR(t.a,t.c,t.r)}
+  let i=0,o=0;for(const t of list){if(t.t==='in')i+=txIDR(t);if(t.t==='out')o+=txIDR(t)}
   $('hSum').textContent=list.length+' transaksi · masuk '+fmtS(i)+' · keluar '+fmtS(o);
   if(!list.length){$('hList').innerHTML=`<div class="empty">${S.tx.length?'Tidak ada transaksi yang cocok di bulan ini.':'Belum ada transaksi.'}</div>`;return}
   let html='',last='';const td=today(),yd=(()=>{const d=new Date();d.setDate(d.getDate()-1);return ymd(d)})();
@@ -615,12 +633,12 @@ function renderStat(){
   $('catTitle').textContent='Per kategori · '+BULAN[+sel.m.slice(5)-1];
   let rows;
   if(sT==='out'){const ks=new Set([...Object.keys(sel.cat),...Object.keys(S.budget)]);rows=[...ks].map(k=>({k,v:sel.cat[k]||0,b:S.budget[k]?toIDR(S.budget[k].a,S.budget[k].c):0}))}
-  else{const c={};for(const t of S.tx)if(t.t==='in'&&ym(t.d)===sel.m)c[t.k]=(c[t.k]||0)+toIDR(t.a,t.c,t.r);rows=Object.entries(c).map(([k,v])=>({k,v,b:0}))}
+  else{const c={};for(const t of S.tx)if(t.t==='in'&&ym(t.d)===sel.m)c[t.k]=(c[t.k]||0)+txIDR(t);rows=Object.entries(c).map(([k,v])=>({k,v,b:0}))}
   rows=rows.filter(r=>r.v||r.b).sort((a,b)=>b.v-a.v);const cm=Math.max(1,...rows.map(r=>r.v));const tot=rows.reduce((a,r)=>a+r.v,0)||1;
   $('catBars').innerHTML=rows.length?rows.map(r=>{const over=r.b&&r.v>r.b,w=r.b?Math.min(100,r.v/r.b*100):r.v/cm*100;
     return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="rowx" style="margin-bottom:6px"><span style="display:flex;gap:8px;align-items:center"><span class="av s" style="background:${catColor(r.k)}">${esc(initials(r.k))}</span>${esc(r.k)}</span><span class="small ${over?'neg':'muted'}"><b style="color:var(--ink)">${esc(shortS(r.v))}</b>${r.b?' / '+esc(shortS(r.b)):' · '+Math.round(r.v/tot*100)+'%'}${over?' · lewat':''}</span></div><div class="bar"><i class="${over?'over':''}" style="width:${w}%"></i></div></div>`}).join('')
     :'<div class="empty">Belum ada data di bulan ini.</div>';
-  const who=Object.entries(sT==='out'?sel.who:(()=>{const c={};for(const t of S.tx)if(t.t==='in'&&ym(t.d)===sel.m)c[t.w]=(c[t.w]||0)+toIDR(t.a,t.c,t.r);return c})()).sort((a,b)=>b[1]-a[1]);
+  const who=Object.entries(sT==='out'?sel.who:(()=>{const c={};for(const t of S.tx)if(t.t==='in'&&ym(t.d)===sel.m)c[t.w]=(c[t.w]||0)+txIDR(t);return c})()).sort((a,b)=>b[1]-a[1]);
   const wm=Math.max(1,...who.map(x=>x[1]));
   $('whoBars').innerHTML=who.length?who.map(([k,v])=>`<div style="padding:8px 0"><div class="rowx" style="margin-bottom:6px"><span>${esc(k)}</span><b>${esc(shortS(v))}</b></div><div class="bar"><i style="width:${v/wm*100}%"></i></div></div>`).join(''):'<div class="empty">Belum ada data.</div>';
 }
@@ -630,7 +648,7 @@ $('bars').onclick=e=>{const m=e.target.closest('button')?.dataset.m;if(m){sM=m;r
 // akun
 function renderAkun(){const w=wealth();
   $('nw2').innerHTML=bigHTML(show(w.nw));$('kA').textContent=shortS(w.acc);$('kH').textContent=shortS(w.oth);$('kU').textContent=shortS(w.debt);$('kE').textContent=shortS(w.em);
-  $('accList').innerHTML=S.accounts.map(a=>`<button class="it" type="button" data-acc="${esc(a.id)}">${avHTML(a)}<span><div class="nm">${esc(a.name)}</div><div class="sub">${ATYPE[a.type]} · ${a.cur}${a.em?' · dana darurat':''}</div></span><span class="r"><b class="${w.b[a.id]<0?'neg':''}">${esc(fmt(w.b[a.id],a.cur))}</b>${a.cur!==S.show?`<div class="sub">≈ ${esc(fmtS(toIDR(w.b[a.id],a.cur)))}</div>`:''}</span></button>`).join('');
+  $('accList').innerHTML=S.accounts.map(a=>`<button class="it" type="button" data-acc="${esc(a.id)}">${avHTML(a)}<span><div class="nm">${esc(a.name)}</div><div class="sub">${ATYPE[a.type]} · ${a.cur}${a.cur==='EGP'&&w.b[a.id]>0?' · kurs Rp1 jt = E£'+per1jt(accRate(a.id)):''}${a.em?' · dana darurat':''}</div></span><span class="r"><b class="${w.b[a.id]<0?'neg':''}">${esc(fmt(w.b[a.id],a.cur))}</b>${a.cur!==S.show?`<div class="sub">≈ ${esc(fmtS(toIDR(w.b[a.id],a.cur)))}</div>`:''}</span></button>`).join('');
   $('asList').innerHTML=S.assets.length?S.assets.map(x=>`<button class="it" type="button" data-as="${esc(x.id)}"><span class="av" style="background:${x.kind==='utang'?'#d2453b':x.kind==='emas'?'#e08a1e':'#0d7680'}">${esc(initials(KINDS[x.kind]))}</span><span><div class="nm">${esc(x.name)}</div><div class="sub">${KINDS[x.kind]} · ${x.c}</div></span><span class="r"><b class="${x.kind==='utang'?'neg':''}">${x.kind==='utang'?'−':''}${esc(fmt(x.a,x.c))}</b></span></button>`).join('')
     :'<div class="empty small">Belum ada. Tambahkan emas, investasi, atau utang.</div>'}
 
@@ -654,11 +672,14 @@ function openEntry(t,tx){
   if(!S.accounts.length){toast('Tambahkan akun dulu');location.hash='akun';return}
   if(tx)E={id:tx.id,t:tx.t,acc:tx.acc,to:tx.to||null,s:String(tx.a).replace('.',','),k:tx.k,d:tx.d,w:tx.w,n:tx.n||'',a2:tx.a2,r:tx.r,ts:tx.ts};
   else E={id:null,t:t||'out',acc:lastAcc(t||'out'),to:null,s:'',k:null,d:today(),w:S.people[0],n:'',a2:null};
+  if(!tx&&t==='fx'){const b=balances(),last=sortTx(S.tx.filter(x=>x.t==='tf'&&accBy(x.acc)?.cur==='IDR'&&accBy(x.to)?.cur==='EGP'))[0];
+    const idr=S.accounts.filter(a=>a.cur==='IDR').sort((p,q)=>b[q.id]-b[p.id])[0],egp=S.accounts.find(a=>a.cur==='EGP');
+    E.t='tf';E.fx=true;E.acc=last&&accBy(last.acc)?last.acc:(idr||S.accounts[0]).id;E.to=last&&accBy(last.to)?last.to:(egp||{}).id;E.n='Tukar Rupiah ke Pound'}
   if(E.t==='tf'&&!E.to)E.to=(S.accounts.find(a=>a.id!==E.acc)||{}).id;
   $('eWho').innerHTML=S.people.concat('Bersama').map(p=>`<option>${esc(p)}</option>`).join('');
   if(E.w&&![...$('eWho').options].some(o=>o.value===E.w))$('eWho').insertAdjacentHTML('beforeend',`<option>${esc(E.w)}</option>`);
   $('eWho').value=E.w;$('eDate').value=E.d;$('eNote').value=E.n;$('eRecv').value=E.a2==null?'':fmtIn(E.a2);
-  $('eTitle').textContent=tx?'Ubah transaksi':'Catat transaksi';$('eDel').hidden=!tx;$('eSpacer').hidden=!!tx;
+  $('eTitle').textContent=tx?'Ubah transaksi':E.fx?'Tukar uang':'Catat transaksi';$('eDel').hidden=!tx;$('eSpacer').hidden=!!tx;
   $('ePad').innerHTML=['1','2','3','4','5','6','7','8','9',',','0','⌫'].map(k=>`<button type="button" data-k="${k}" aria-label="${k==='⌫'?'Hapus angka':k}">${k}</button>`).join('');
   drawEntry();$('entry').showModal();$('entry').querySelector('.sheet').scrollTop=0}
 function eCur(){return accBy(E.acc)?.cur||'IDR'}
@@ -672,10 +693,10 @@ function drawEntry(){
   const c=eCur(),a=eAmt();let [i,d]=E.s.split(',');
   $('eAmt').innerHTML=`<span class="cur">${c==='IDR'?'Rp':'E£'}</span>${i?(+i).toLocaleString('id-ID'):'<span class="dec">0</span>'}${d!==undefined?'<span class="dec">,'+esc(d)+'</span>':''}<span class="caret"></span>`;
   const to=accBy(E.to),cross=E.t==='tf'&&to&&to.cur!==c;
-  $('eConv').textContent=a?(c==='EGP'?'≈ '+fmt(a*S.rate,'IDR'):'≈ '+fmt(a/S.rate,'EGP'))+(E.t==='out'&&a>b[E.acc]?' · melebihi saldo akun':''):'Masukkan jumlah';
+  const ar=accRate(E.acc);$('eConv').textContent=a?(c==='EGP'?'≈ '+fmt(a*ar,'IDR')+' (kurs tukarmu Rp1 jt = E£'+per1jt(ar)+')':'≈ '+fmt(a/S.rate,'EGP'))+(E.t==='out'&&a>b[E.acc]?' · melebihi saldo akun':''):'Masukkan jumlah';
   $('recvWrap').hidden=!cross;
   if(cross){$('recvLbl').textContent='Jumlah diterima di '+to.name+' ('+to.cur+')';const sug=c==='EGP'?a*S.rate:a/S.rate;$('eRecv').placeholder=sug?fmtIn(Math.round(sug*(to.cur==='EGP'?100:1))/(to.cur==='EGP'?100:1)):'';
-    const rv=num($('eRecv'))||sug;$('recvRate').textContent=a&&rv?'Kurs tukar: Rp1 jt = E£'+per1jt(c==='EGP'?rv/a:a/rv):''}
+    const rv=num($('eRecv'))||sug;const er=c==='EGP'?rv/a:a/rv,diff=(1e6/er)/(1e6/S.rate)-1;$('recvRate').textContent=a&&rv?'Kurs tukarmu: Rp1 jt = E£'+per1jt(er)+' · pasar E£'+per1jt(S.rate)+(Math.abs(diff)<.0005?' (sama)':c==='IDR'?(diff>0?' (lebih untung ':' (lebih rugi ')+Math.abs(diff*100).toFixed(1)+'%)':(diff<0?' (lebih untung ':' (lebih rugi ')+Math.abs(diff*100).toFixed(1)+'%)'):''}
   $('eQuick').innerHTML=quickFor(c).map(([v,l])=>`<button type="button" data-q="${v}">${c==='IDR'?'Rp':'E£'}${l}</button>`).join('');
   $('catWrap').hidden=E.t==='tf';
   if(E.t!=='tf'){const L=E.t==='out'?OUT:IN;if(!L.includes(E.k))E.k=null;$('eCats').innerHTML=L.map(k=>`<button type="button" data-c="${esc(k)}" aria-pressed="${k===E.k}">${esc(k)}</button>`).join('')}
@@ -743,7 +764,7 @@ $('asDel').onclick=()=>{const u=snap();S.assets=S.assets.filter(a=>a.id!==asEdit
 function download(name,text,type){const b=new Blob([text],{type}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}
 $('bExport').onclick=()=>{S.backupAt=new Date().toISOString();save();download('keuangan-keluarga-'+today()+'.json',JSON.stringify(S),'application/json');toast('Cadangan diunduh')};
 $('bCsv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const rows=[['Tanggal','Jenis','Kategori','Akun','Ke akun','Oleh','Jumlah','Mata uang','Diterima','Kurs','Setara IDR','Catatan']].concat(sortTx([...S.tx]).reverse().map(t=>[t.d,t.t==='in'?'Pemasukan':t.t==='out'?'Pengeluaran':'Transfer',t.k,accBy(t.acc)?.name,accBy(t.to)?.name||'',t.w,t.a,t.c,t.t==='tf'?t.a2:'',t.r,Math.round(toIDR(t.a,t.c,t.r)),t.n]));
+  const rows=[['Tanggal','Jenis','Kategori','Akun','Ke akun','Oleh','Jumlah','Mata uang','Diterima','Kurs','Setara IDR','Catatan']].concat(sortTx([...S.tx]).reverse().map(t=>[t.d,t.t==='in'?'Pemasukan':t.t==='out'?'Pengeluaran':'Transfer',t.k,accBy(t.acc)?.name,accBy(t.to)?.name||'',t.w,t.a,t.c,t.t==='tf'?t.a2:'',t.r,Math.round(txIDR(t)),t.n]));
   download('transaksi-'+today()+'.csv','\ufeff'+rows.map(r=>r.map(q).join(';')).join('\n'),'text/csv')};
 $('bImport').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.tx)||!Array.isArray(d.accounts))throw 0;
   ask('Ganti data di perangkat ini dengan isi file cadangan ('+d.tx.length+' transaksi, '+d.accounts.length+' akun)?',()=>{const u=snap();S=Object.assign(blank(),d);save('Data dipulihkan',restore(u))})}catch(err){toast('File ini bukan cadangan yang valid')}};
@@ -782,7 +803,6 @@ function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.sl
 addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
 // pull to refresh
 async function doRefresh(){try{await fetch(location.pathname,{cache:'reload'});await fetch('manifest.json',{cache:'reload'})}catch(e){}location.reload()}
-$('qaRefresh').onclick=()=>{$('qaRefresh').querySelector('svg').style.animation='sp .8s linear infinite';doRefresh()};
 {const P=$('ptr'),TH=80;let y0=null,dy=0,busy=false;
  const open=()=>[...document.querySelectorAll('dialog')].some(d=>d.open);
  addEventListener('touchstart',e=>{if(busy||open()||scrollY>0||e.touches.length>1){y0=null;return}y0=e.touches[0].clientY;dy=0},{passive:true});
