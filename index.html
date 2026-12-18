@@ -312,7 +312,7 @@ dialog::backdrop{background:#0008}
     <div class="card">
       <h2>Kurs dan target</h2>
       <form id="sForm" class="f" style="margin-top:12px">
-        <div style="grid-column:1/-1"><label for="sRate">Rp1 juta = berapa EGP</label><input id="sRate" type="number" step="any" min="0" inputmode="decimal"></div>
+        <div style="grid-column:1/-1"><label for="sRate">Rp1 juta = berapa EGP</label><input id="sRate" class="money" type="text" inputmode="decimal" autocomplete="off"></div>
         <div><label for="sMonths">Dana darurat (bulan)</label><input id="sMonths" type="number" min="1" max="24" inputmode="numeric"></div>
         <div><label for="sMult">Target FI (× biaya setahun)</label><input id="sMult" type="number" min="10" max="50" inputmode="numeric"></div>
         <div><label for="sRet">Imbal hasil investasi %/tahun</label><input id="sRet" type="number" step="any" min="0" max="30" inputmode="decimal"></div>
@@ -384,7 +384,7 @@ dialog::backdrop{background:#0008}
       <p class="small muted" id="eConv">Masukkan jumlah</p>
       <div id="recvWrap" hidden style="margin-top:10px;text-align:left">
         <label for="eRecv" id="recvLbl">Jumlah diterima</label>
-        <input id="eRecv" type="number" step="any" min="0" inputmode="decimal">
+        <input id="eRecv" class="money" type="text" inputmode="decimal" autocomplete="off">
         <p class="small muted" id="recvRate" style="margin:4px 4px 0"></p>
       </div>
     </div>
@@ -409,7 +409,7 @@ dialog::backdrop{background:#0008}
       <div><label for="acType">Jenis</label><select id="acType"><option value="tunai">Tunai</option><option value="bank">Bank</option><option value="ewallet">E-wallet</option></select></div>
       <div><label for="acCur">Mata uang</label><select id="acCur"><option>EGP</option><option>IDR</option></select></div>
     </div>
-    <div><label for="acInit">Saldo awal</label><input id="acInit" type="number" step="any" inputmode="decimal" value="0"></div>
+    <div><label for="acInit">Saldo awal</label><input id="acInit" class="money" data-neg="1" type="text" inputmode="decimal" autocomplete="off" value="0"></div>
     <div><label>Logo (opsional)</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="acPrev"></span><label class="btn ghost sm" for="acLogo" style="display:inline-grid;place-items:center;margin:0;color:var(--ink);font-size:15px">Pilih gambar logo</label><input id="acLogo" type="file" accept="image/*" hidden><button class="btn ghost sm" type="button" id="acLogoDel">Hapus logo</button></div><p class="small muted" style="margin:6px 4px 0">Logo bank otomatis diberi warna khasnya kalau nama akun mengandung nama bank (BSI, BCA, CIB, NBE, Vodafone Cash, dll). Untuk logo asli, pilih screenshot logo dari aplikasi bankmu.</p></div>
     <label style="display:flex;gap:10px;align-items:center;margin:0;color:var(--ink);font-size:15px"><input id="acEm" type="checkbox" style="width:22px;min-height:22px"> Akun ini untuk dana darurat</label>
     <p class="small muted" id="acNow"></p>
@@ -424,7 +424,7 @@ dialog::backdrop{background:#0008}
       <div><label for="asKind">Jenis</label><select id="asKind"></select></div>
       <div><label for="asCur">Mata uang</label><select id="asCur"><option>IDR</option><option>EGP</option></select></div>
     </div>
-    <div><label for="asAmt">Nilai sekarang</label><input id="asAmt" type="number" step="any" min="0" inputmode="decimal" required></div>
+    <div><label for="asAmt">Nilai sekarang</label><input id="asAmt" class="money" type="text" inputmode="decimal" autocomplete="off" required></div>
     <div class="rowx"><button class="btn red sm" type="button" id="asDel">Hapus</button><span style="display:flex;gap:8px"><button class="btn ghost sm" type="button" id="asCancel">Batal</button><button class="btn sm" type="submit">Simpan</button></span></div>
   </form>
 </dialog>
@@ -454,6 +454,15 @@ const per1jt=r=>(1e6/r).toLocaleString('id-ID',{maximumFractionDigits:2});
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad2=n=>String(n).padStart(2,'0');
+const fmtIn=n=>{if(n===''||n==null||isNaN(n))return '';const neg=n<0;n=Math.abs(+n);const [i,d]=String(+n.toFixed(2)).split('.');return (neg?'-':'')+(+i).toLocaleString('id-ID')+(d?','+d:'')};
+const num=el=>{const v=(el.value||'').replace(/\./g,'').replace(',','.');return parseFloat(v)};
+document.addEventListener('input',e=>{const el=e.target;if(!el.classList||!el.classList.contains('money'))return;
+  let v=el.value.replace(/[^\d,.\-]/g,'');const neg=el.dataset.neg&&v.startsWith('-');v=v.replace(/-/g,'');
+  // a lone dot typed as decimal (iOS keypad) becomes a comma if it isn't a thousands dot
+  const lastDot=v.lastIndexOf('.');if(!v.includes(',')&&lastDot>-1&&v.length-lastDot-1<3&&e.data==='.')v=v.slice(0,lastDot)+','+v.slice(lastDot+1);
+  let [i,...d]=v.split(',');i=i.replace(/\./g,'').replace(/^0+(?=\d)/,'');d=d.join('').replace(/\./g,'').slice(0,2);
+  const out=(neg?'-':'')+(i?(+i).toLocaleString('id-ID'):(v.includes(',')?'0':''))+(v.includes(',')?','+d:'');
+  if(out!==el.value){el.value=out;try{el.setSelectionRange(out.length,out.length)}catch(_){}}},true);
 const ymd=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
 const today=()=>ymd(new Date());
 const ym=s=>s.slice(0,7);
@@ -620,13 +629,13 @@ function renderAkun(){const w=wealth();
 
 // atur
 function renderAtur(){const ae=document.activeElement;
-  if(!(ae&&ae.closest&&ae.closest('#sForm'))){$('sRate').value=+(1e6/S.rate).toFixed(2);$('sMonths').value=S.months;$('sMult').value=S.mult;$('sRet').value=S.ret;$('sPeople').value=S.people.join(', ')}
-  if(!(ae&&ae.closest&&ae.closest('#budList'))){$('budList').innerHTML=OUT.map((k,i)=>{const b=S.budget[k]||{a:'',c:'EGP'};return `<div class="rowx" style="padding:6px 0"><span style="flex:1 1 130px;display:flex;gap:8px;align-items:center"><span class="av s" style="background:${catColor(k)}">${esc(initials(k))}</span>${esc(k)}</span><span style="display:flex;gap:6px;flex:1 1 200px"><input id="bA${i}" type="number" inputmode="decimal" step="any" min="0" value="${b.a}" placeholder="0" aria-label="Anggaran ${esc(k)}"><select id="bC${i}" style="width:86px" aria-label="Mata uang"><option ${b.c==='EGP'?'selected':''}>EGP</option><option ${b.c==='IDR'?'selected':''}>IDR</option></select></span></div>`}).join('');budTot()}
+  if(!(ae&&ae.closest&&ae.closest('#sForm'))){$('sRate').value=fmtIn(+(1e6/S.rate).toFixed(2));$('sMonths').value=S.months;$('sMult').value=S.mult;$('sRet').value=S.ret;$('sPeople').value=S.people.join(', ')}
+  if(!(ae&&ae.closest&&ae.closest('#budList'))){$('budList').innerHTML=OUT.map((k,i)=>{const b=S.budget[k]||{a:'',c:'EGP'};return `<div class="rowx" style="padding:6px 0"><span style="flex:1 1 130px;display:flex;gap:8px;align-items:center"><span class="av s" style="background:${catColor(k)}">${esc(initials(k))}</span>${esc(k)}</span><span style="display:flex;gap:6px;flex:1 1 200px"><input id="bA${i}" class="money" type="text" inputmode="decimal" autocomplete="off" value="${b.a===''?'':fmtIn(b.a)}" placeholder="0" aria-label="Anggaran ${esc(k)}"><select id="bC${i}" style="width:86px" aria-label="Mata uang"><option ${b.c==='EGP'?'selected':''}>EGP</option><option ${b.c==='IDR'?'selected':''}>IDR</option></select></span></div>`}).join('');budTot()}
   $('lastBackup').textContent=S.backupAt?'Cadangan terakhir: '+new Date(S.backupAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'Belum pernah membuat cadangan.'}
-function budTot(){let t=0;OUT.forEach((k,i)=>{const a=parseFloat($('bA'+i)?.value);if(a>0)t+=toIDR(a,$('bC'+i).value)});$('budTotal').textContent='Total '+fmtS(t)+'/bulan'}
+function budTot(){let t=0;OUT.forEach((k,i)=>{const a=num($('bA'+i));if(a>0)t+=toIDR(a,$('bC'+i).value)});$('budTotal').textContent='Total '+fmtS(t)+'/bulan'}
 $('budList').addEventListener('input',budTot);
-$('budSave').onclick=()=>{const b={};OUT.forEach((k,i)=>{const a=parseFloat($('bA'+i).value);if(a>0)b[k]={a,c:$('bC'+i).value}});const u=snap();S.budget=b;document.activeElement.blur();save('Anggaran disimpan',restore(u))};
-$('sForm').onsubmit=e=>{e.preventDefault();const u=snap();const r=parseFloat($('sRate').value);if(r>0)S.rate=1e6/r;
+$('budSave').onclick=()=>{const b={};OUT.forEach((k,i)=>{const a=num($('bA'+i));if(a>0)b[k]={a,c:$('bC'+i).value}});const u=snap();S.budget=b;document.activeElement.blur();save('Anggaran disimpan',restore(u))};
+$('sForm').onsubmit=e=>{e.preventDefault();const u=snap();const r=num($('sRate'));if(r>0)S.rate=1e6/r;
   S.months=Math.max(1,parseInt($('sMonths').value)||6);S.mult=Math.max(10,parseInt($('sMult').value)||25);S.ret=Math.max(0,parseFloat($('sRet').value)||0);
   const p=$('sPeople').value.split(',').map(s=>s.trim()).filter(Boolean);if(p.length)S.people=p;document.activeElement.blur();save('Pengaturan disimpan',restore(u))};
 
@@ -641,7 +650,7 @@ function openEntry(t,tx){
   if(E.t==='tf'&&!E.to)E.to=(S.accounts.find(a=>a.id!==E.acc)||{}).id;
   $('eWho').innerHTML=S.people.concat('Bersama').map(p=>`<option>${esc(p)}</option>`).join('');
   if(E.w&&![...$('eWho').options].some(o=>o.value===E.w))$('eWho').insertAdjacentHTML('beforeend',`<option>${esc(E.w)}</option>`);
-  $('eWho').value=E.w;$('eDate').value=E.d;$('eNote').value=E.n;$('eRecv').value=E.a2??'';
+  $('eWho').value=E.w;$('eDate').value=E.d;$('eNote').value=E.n;$('eRecv').value=E.a2==null?'':fmtIn(E.a2);
   $('eTitle').textContent=tx?'Ubah transaksi':'Catat transaksi';$('eDel').hidden=!tx;$('eSpacer').hidden=!!tx;
   $('ePad').innerHTML=['1','2','3','4','5','6','7','8','9',',','0','⌫'].map(k=>`<button type="button" data-k="${k}" aria-label="${k==='⌫'?'Hapus angka':k}">${k}</button>`).join('');
   drawEntry();$('entry').showModal();$('entry').querySelector('.sheet').scrollTop=0}
@@ -658,8 +667,8 @@ function drawEntry(){
   const to=accBy(E.to),cross=E.t==='tf'&&to&&to.cur!==c;
   $('eConv').textContent=a?(c==='EGP'?'≈ '+fmt(a*S.rate,'IDR'):'≈ '+fmt(a/S.rate,'EGP'))+(E.t==='out'&&a>b[E.acc]?' · melebihi saldo akun':''):'Masukkan jumlah';
   $('recvWrap').hidden=!cross;
-  if(cross){$('recvLbl').textContent='Jumlah diterima di '+to.name+' ('+to.cur+')';const sug=c==='EGP'?a*S.rate:a/S.rate;$('eRecv').placeholder=sug?String(Math.round(sug*(to.cur==='EGP'?100:1))/(to.cur==='EGP'?100:1)):'';
-    const rv=parseFloat($('eRecv').value)||sug;$('recvRate').textContent=a&&rv?'Kurs tukar: Rp1 jt = E£'+per1jt(c==='EGP'?rv/a:a/rv):''}
+  if(cross){$('recvLbl').textContent='Jumlah diterima di '+to.name+' ('+to.cur+')';const sug=c==='EGP'?a*S.rate:a/S.rate;$('eRecv').placeholder=sug?fmtIn(Math.round(sug*(to.cur==='EGP'?100:1))/(to.cur==='EGP'?100:1)):'';
+    const rv=num($('eRecv'))||sug;$('recvRate').textContent=a&&rv?'Kurs tukar: Rp1 jt = E£'+per1jt(c==='EGP'?rv/a:a/rv):''}
   $('eQuick').innerHTML=quickFor(c).map(([v,l])=>`<button type="button" data-q="${v}">${c==='IDR'?'Rp':'E£'}${l}</button>`).join('');
   $('catWrap').hidden=E.t==='tf';
   if(E.t!=='tf'){const L=E.t==='out'?OUT:IN;if(!L.includes(E.k))E.k=null;$('eCats').innerHTML=L.map(k=>`<button type="button" data-c="${esc(k)}" aria-pressed="${k===E.k}">${esc(k)}</button>`).join('')}
@@ -681,7 +690,7 @@ $('eSave').onclick=()=>{const a=eAmt(),c=eCur();if(!(a>0)){toast('Isi jumlahnya 
   if(E.t==='tf'&&(!E.to||E.to===E.acc)){toast('Pilih akun tujuan');return}
   const to=accBy(E.to),cross=E.t==='tf'&&to&&to.cur!==c;
   const t={id:E.id||uid(),ts:E.ts||Date.now(),d:$('eDate').value||today(),t:E.t,a,c,acc:E.acc,w:$('eWho').value,n:$('eNote').value.trim(),r:(E.id&&E.r&&c===(S.tx.find(x=>x.id===E.id)||{}).c)?E.r:S.rate};
-  if(E.t==='tf'){t.to=E.to;t.k='Transfer';if(cross){const rv=parseFloat($('eRecv').value);t.a2=rv>0?rv:(c==='EGP'?a*S.rate:Math.round(a/S.rate*100)/100)}else t.a2=a}else t.k=E.k;
+  if(E.t==='tf'){t.to=E.to;t.k='Transfer';if(cross){const rv=num($('eRecv'));t.a2=rv>0?rv:(c==='EGP'?a*S.rate:Math.round(a/S.rate*100)/100)}else t.a2=a}else t.k=E.k;
   const u=snap();if(E.id){const i=S.tx.findIndex(x=>x.id===E.id);if(i>=0)S.tx[i]=t;else S.tx.push(t)}else S.tx.push(t);
   $('entry').close();save((E.id?'Diperbarui: ':'Tersimpan: ')+(t.t==='in'?'+':t.t==='out'?'−':'')+fmt(a,c),restore(u))};
 $('eDel').onclick=()=>{const u=snap();S.tx=S.tx.filter(x=>x.id!==E.id);$('entry').close();save('Transaksi dihapus',restore(u))};
@@ -695,7 +704,7 @@ $('plus').onclick=()=>openEntry('out');
 // account dialog
 let accEdit=null;
 function openAcc(id){accEdit=id||null;const a=id?accBy(id):{name:'',type:'bank',cur:'IDR',init:0,em:false};acLogo=a.logo||null;drawPrev();
-  $('accTitle').textContent=id?'Ubah akun':'Tambah akun';$('acName').value=a.name;$('acType').value=a.type;$('acCur').value=a.cur;$('acInit').value=a.init||0;$('acEm').checked=!!a.em;
+  $('accTitle').textContent=id?'Ubah akun':'Tambah akun';$('acName').value=a.name;$('acType').value=a.type;$('acCur').value=a.cur;$('acInit').value=fmtIn(a.init||0);$('acEm').checked=!!a.em;
   $('acDel').hidden=!id;$('acNow').textContent=id?'Saldo sekarang '+fmt(balances()[id],a.cur)+'. Ubah saldo awal kalau ingin menyesuaikan.':'';$('accDlg').showModal()}
 $('accAdd').onclick=()=>openAcc();
 let acLogo=null;
@@ -709,7 +718,7 @@ $('acLogo').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)retur
   img.onerror=()=>{URL.revokeObjectURL(u);toast('Gambar tidak bisa dibaca')};img.src=u};
 $('acCancel').onclick=()=>$('accDlg').close();
 $('accForm').onsubmit=e=>{e.preventDefault();const u=snap();const used=accEdit&&S.tx.some(t=>t.acc===accEdit||t.to===accEdit);
-  const a={logo:acLogo||undefined,id:accEdit||uid(),name:$('acName').value.trim()||'Akun',type:$('acType').value,cur:$('acCur').value,init:parseFloat($('acInit').value)||0,em:$('acEm').checked};
+  const a={logo:acLogo||undefined,id:accEdit||uid(),name:$('acName').value.trim()||'Akun',type:$('acType').value,cur:$('acCur').value,init:num($('acInit'))||0,em:$('acEm').checked};
   if(accEdit){const i=S.accounts.findIndex(x=>x.id===accEdit);const old=S.accounts[i];if(used&&old.cur!==a.cur){toast('Mata uang tidak bisa diganti karena akun sudah dipakai transaksi');return}S.accounts[i]=a}else S.accounts.push(a);
   $('accDlg').close();save('Akun disimpan',restore(u))};
 $('acDel').onclick=()=>{const n=S.tx.filter(t=>t.acc===accEdit||t.to===accEdit).length;if(n){toast('Akun dipakai '+n+' transaksi, tidak bisa dihapus');return}
@@ -717,9 +726,9 @@ $('acDel').onclick=()=>{const n=S.tx.filter(t=>t.acc===accEdit||t.to===accEdit).
 // asset dialog
 let asEdit=null;$('asKind').innerHTML=Object.entries(KINDS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
 function openAs(id){asEdit=id||null;const x=id?S.assets.find(a=>a.id===id):{name:'',kind:'emas',a:'',c:'IDR'};
-  $('asTitle').textContent=id?'Ubah '+x.name:'Tambah harta atau utang';$('asName').value=x.name;$('asKind').value=x.kind;$('asAmt').value=x.a;$('asCur').value=x.c;$('asDel').hidden=!id;$('asDlg').showModal()}
+  $('asTitle').textContent=id?'Ubah '+x.name:'Tambah harta atau utang';$('asName').value=x.name;$('asKind').value=x.kind;$('asAmt').value=x.a===''?'':fmtIn(x.a);$('asCur').value=x.c;$('asDel').hidden=!id;$('asDlg').showModal()}
 $('asAdd').onclick=()=>openAs();$('asCancel').onclick=()=>$('asDlg').close();
-$('asForm').onsubmit=e=>{e.preventDefault();const u=snap();const x={id:asEdit||uid(),name:$('asName').value.trim(),kind:$('asKind').value,a:parseFloat($('asAmt').value)||0,c:$('asCur').value};
+$('asForm').onsubmit=e=>{e.preventDefault();const u=snap();const x={id:asEdit||uid(),name:$('asName').value.trim(),kind:$('asKind').value,a:num($('asAmt'))||0,c:$('asCur').value};
   if(asEdit){const i=S.assets.findIndex(a=>a.id===asEdit);S.assets[i]=x}else S.assets.push(x);$('asDlg').close();save('Tersimpan',restore(u))};
 $('asDel').onclick=()=>{const u=snap();S.assets=S.assets.filter(a=>a.id!==asEdit);$('asDlg').close();save('Dihapus',restore(u))};
 
