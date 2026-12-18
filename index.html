@@ -311,7 +311,7 @@ dialog::backdrop{background:#0008}
     <div class="card">
       <h2>Kurs dan target</h2>
       <form id="sForm" class="f" style="margin-top:12px">
-        <div style="grid-column:1/-1"><label for="sRate">1 EGP = berapa Rupiah</label><input id="sRate" type="number" step="any" min="0" inputmode="decimal"></div>
+        <div style="grid-column:1/-1"><label for="sRate">Rp1 juta = berapa EGP</label><input id="sRate" type="number" step="any" min="0" inputmode="decimal"></div>
         <div><label for="sMonths">Dana darurat (bulan)</label><input id="sMonths" type="number" min="1" max="24" inputmode="numeric"></div>
         <div><label for="sMult">Target FI (× biaya setahun)</label><input id="sMult" type="number" min="10" max="50" inputmode="numeric"></div>
         <div><label for="sRet">Imbal hasil investasi %/tahun</label><input id="sRet" type="number" step="any" min="0" max="30" inputmode="decimal"></div>
@@ -441,12 +441,13 @@ const BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus',
 const HARI=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
 const PAL=['#2e8b3d','#14321b','#d2453b','#e08a1e','#3a6fd8','#8a4fd1','#0d7680','#b8336a','#5b6b2f','#6b4f3a','#1f9e89','#c2410c','#475569','#0f766e'];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const blank=()=>({v:2,rate:340.51,show:'IDR',people:['Suami','Istri'],months:6,mult:25,ret:6,
+const blank=()=>({v:2,rate:1e6/2937,show:'IDR',people:['Suami','Istri'],months:6,mult:25,ret:6,
   accounts:[{id:'cash-egp',name:'Tunai Pound',type:'tunai',cur:'EGP',init:0},{id:'cash-idr',name:'Tunai Rupiah',type:'tunai',cur:'IDR',init:0},
    {id:'acc1',name:'Bank 1',type:'bank',cur:'IDR',init:0},{id:'acc2',name:'Bank 2',type:'bank',cur:'IDR',init:0},{id:'acc3',name:'Bank Mesir',type:'bank',cur:'EGP',init:0},{id:'acc4',name:'Dompet digital',type:'ewallet',cur:'EGP',init:0}],
   tx:[],budget:{},assets:[],backupAt:null});
 let S=blank();
-try{const c=localStorage.getItem(KEY);if(c)S=Object.assign(blank(),JSON.parse(c))}catch(e){}
+try{const c=localStorage.getItem(KEY);if(c){S=Object.assign(blank(),JSON.parse(c));if(S.rate===340.51)S.rate=1e6/2937}}catch(e){}
+const per1jt=r=>(1e6/r).toLocaleString('id-ID',{maximumFractionDigits:2});
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -512,7 +513,7 @@ const sortTx=l=>l.sort((a,b)=>b.d.localeCompare(a.d)||(b.ts||0)-(a.ts||0));
 
 function renderHome(){
   $('curToggle').textContent=S.show==='IDR'?'Rp':'E£';
-  $('rateTxt').textContent='1 EGP = Rp'+S.rate.toLocaleString('id-ID',{maximumFractionDigits:2});
+  $('rateTxt').textContent='Rp1 jt = E£'+per1jt(S.rate);
   const w=wealth();$('totBal').innerHTML=bigHTML(show(w.acc));
   const m=ym(today()),s=monthStats(m),net=s.i-s.o;
   const chip=$('monthChip');chip.className='chip'+(net<0?' bad':'');
@@ -608,13 +609,13 @@ function renderAkun(){const w=wealth();
 
 // atur
 function renderAtur(){const ae=document.activeElement;
-  if(!(ae&&ae.closest&&ae.closest('#sForm'))){$('sRate').value=S.rate;$('sMonths').value=S.months;$('sMult').value=S.mult;$('sRet').value=S.ret;$('sPeople').value=S.people.join(', ')}
+  if(!(ae&&ae.closest&&ae.closest('#sForm'))){$('sRate').value=+(1e6/S.rate).toFixed(2);$('sMonths').value=S.months;$('sMult').value=S.mult;$('sRet').value=S.ret;$('sPeople').value=S.people.join(', ')}
   if(!(ae&&ae.closest&&ae.closest('#budList'))){$('budList').innerHTML=OUT.map((k,i)=>{const b=S.budget[k]||{a:'',c:'EGP'};return `<div class="rowx" style="padding:6px 0"><span style="flex:1 1 130px;display:flex;gap:8px;align-items:center"><span class="av s" style="background:${catColor(k)}">${esc(initials(k))}</span>${esc(k)}</span><span style="display:flex;gap:6px;flex:1 1 200px"><input id="bA${i}" type="number" inputmode="decimal" step="any" min="0" value="${b.a}" placeholder="0" aria-label="Anggaran ${esc(k)}"><select id="bC${i}" style="width:86px" aria-label="Mata uang"><option ${b.c==='EGP'?'selected':''}>EGP</option><option ${b.c==='IDR'?'selected':''}>IDR</option></select></span></div>`}).join('');budTot()}
   $('lastBackup').textContent=S.backupAt?'Cadangan terakhir: '+new Date(S.backupAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'Belum pernah membuat cadangan.'}
 function budTot(){let t=0;OUT.forEach((k,i)=>{const a=parseFloat($('bA'+i)?.value);if(a>0)t+=toIDR(a,$('bC'+i).value)});$('budTotal').textContent='Total '+fmtS(t)+'/bulan'}
 $('budList').addEventListener('input',budTot);
 $('budSave').onclick=()=>{const b={};OUT.forEach((k,i)=>{const a=parseFloat($('bA'+i).value);if(a>0)b[k]={a,c:$('bC'+i).value}});const u=snap();S.budget=b;document.activeElement.blur();save('Anggaran disimpan',restore(u))};
-$('sForm').onsubmit=e=>{e.preventDefault();const u=snap();const r=parseFloat($('sRate').value);if(r>0)S.rate=r;
+$('sForm').onsubmit=e=>{e.preventDefault();const u=snap();const r=parseFloat($('sRate').value);if(r>0)S.rate=1e6/r;
   S.months=Math.max(1,parseInt($('sMonths').value)||6);S.mult=Math.max(10,parseInt($('sMult').value)||25);S.ret=Math.max(0,parseFloat($('sRet').value)||0);
   const p=$('sPeople').value.split(',').map(s=>s.trim()).filter(Boolean);if(p.length)S.people=p;document.activeElement.blur();save('Pengaturan disimpan',restore(u))};
 
@@ -647,7 +648,7 @@ function drawEntry(){
   $('eConv').textContent=a?(c==='EGP'?'≈ '+fmt(a*S.rate,'IDR'):'≈ '+fmt(a/S.rate,'EGP'))+(E.t==='out'&&a>b[E.acc]?' · melebihi saldo akun':''):'Masukkan jumlah';
   $('recvWrap').hidden=!cross;
   if(cross){$('recvLbl').textContent='Jumlah diterima di '+to.name+' ('+to.cur+')';const sug=c==='EGP'?a*S.rate:a/S.rate;$('eRecv').placeholder=sug?String(Math.round(sug*(to.cur==='EGP'?100:1))/(to.cur==='EGP'?100:1)):'';
-    const rv=parseFloat($('eRecv').value)||sug;$('recvRate').textContent=a&&rv?'Kurs tukar: 1 EGP = Rp'+(c==='EGP'?rv/a:a/rv).toLocaleString('id-ID',{maximumFractionDigits:2}):''}
+    const rv=parseFloat($('eRecv').value)||sug;$('recvRate').textContent=a&&rv?'Kurs tukar: Rp1 jt = E£'+per1jt(c==='EGP'?rv/a:a/rv):''}
   $('eQuick').innerHTML=quickFor(c).map(([v,l])=>`<button type="button" data-q="${v}">${c==='IDR'?'Rp':'E£'}${l}</button>`).join('');
   $('catWrap').hidden=E.t==='tf';
   if(E.t!=='tf'){const L=E.t==='out'?OUT:IN;if(!L.includes(E.k))E.k=null;$('eCats').innerHTML=L.map(k=>`<button type="button" data-c="${esc(k)}" aria-pressed="${k===E.k}">${esc(k)}</button>`).join('')}
