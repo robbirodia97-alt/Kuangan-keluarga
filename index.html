@@ -679,7 +679,7 @@ function avgSaving(){const ms=[];for(let k=1;k<=6&&ms.length<3;k++){const s=mont
   if(!ms.length){const s=monthStats(ym(today()));return s.i-s.o}return ms.reduce((a,b)=>a+b,0)/ms.length}
 const budTotalIDR=()=>Object.values(S.budget).reduce((a,b)=>a+toIDR(b.a,b.c),0);
 function wealth(){const b=balances();let acc=0,em=0,oth=0,debt=0,inv=0;
-  for(const a of S.accounts){const v=toIDR(b[a.id],a.cur);acc+=v;if(a.em)em+=v}
+  for(const a of S.accounts){const v=toIDR(b[a.id],a.cur);if(v<0){debt-=v;continue}acc+=v;if(a.em)em+=v} // a negative account (spent more than it had) is money owed, not a smaller balance
   for(const x of S.assets){const v=toIDR(x.a,x.c);if(x.kind==='utang')debt+=v;else{oth+=v;if(x.kind==='investasi'||x.kind==='emas')inv+=v}}
   return{b,acc,em,oth,debt,inv,nw:acc+oth-debt}}
 function yearsTo(nw,sav,target){const r=S.ret/100/12;let v=nw;for(let m=1;m<=960;m++){v=v*(1+r)+sav;if(v>=target)return Math.ceil(m/12)}return null}
@@ -725,7 +725,7 @@ function renderHome(){renderMembers();
    $('wcards').innerHTML=S.accounts.map((a,i)=>{const br=BRANDS.find(x=>x[0].test((a.name||'').toLowerCase()));
      const c1=br?br[2]:a.type==='tunai'?(a.cur==='IDR'?'#2e8b3d':'#1f6f43'):a.type==='bank'?'#1d3b6e':'#3a6fd8',ink=br?br[3]:'#fff';
      return `<button class="wcard" type="button" data-hacc="${esc(a.id)}" style="top:${top(i)}px;background:linear-gradient(135deg,${c1},color-mix(in srgb,${c1} 70%,#000));color:${ink}">
-       <div class="r1"><span class="nm">${a.logo?`<img src="${esc(a.logo)}" alt="">`:''}${esc(a.name)}</span><span class="bl">${S.hide?'••••':esc(fmt(w.b[a.id],a.cur))}</span></div>
+       <div class="r1"><span class="nm">${a.logo?`<img src="${esc(a.logo)}" alt="">`:''}${esc(a.name)}</span><span class="bl">${S.hide?'••••':esc(w.b[a.id]<0?'Utang '+fmt(-w.b[a.id],a.cur):fmt(w.b[a.id],a.cur))}</span></div>
        ${i===n-1?`<div class="ty">${ATYPE[a.type]} · ${a.cur}${a.em?' · dana darurat':''}</div>`:''}</button>`}).join('')||'<a class="wcard" href="#akun" style="top:12px;background:#1d3b6e;text-decoration:none">Tambah akun</a>'}
   $('eyeBtn').setAttribute('aria-label',S.hide?'Tampilkan saldo':'Sembunyikan saldo');
   const m=ym(today()),s=monthStats(m),net=s.i-s.o;
@@ -824,7 +824,7 @@ function renderAkun(){const w=wealth();
   $('nw2').innerHTML=bigHTML(show(w.nw));$('kA').textContent=shortS(w.acc);$('kH').textContent=shortS(w.oth);$('kU').textContent=shortS(w.debt);$('kE').textContent=shortS(w.em);
   $('accOrd').textContent=accReorder?'Selesai':'Ubah urutan';$('accOrd').style.cssText=accReorder?'color:var(--ink);font-weight:700':'';
   if(accReorder)$('accList').innerHTML=S.accounts.map(a=>`<div class="it ord" data-oid="${esc(a.id)}">${avHTML(a)}<span><div class="nm">${esc(a.name)}</div><div class="sub">${ATYPE[a.type]} · ${a.cur}</div></span><span class="hdl" aria-label="Geser ${esc(a.name)}"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span></div>`).join('');
-  else $('accList').innerHTML=S.accounts.map(a=>`<button class="it" type="button" data-acc="${esc(a.id)}">${avHTML(a)}<span><div class="nm">${esc(a.name)}</div><div class="sub">${ATYPE[a.type]} · ${a.cur}${a.cur==='EGP'&&w.b[a.id]>0?' · kurs Rp1 jt = E£'+per1jt(accRate(a.id)):''}${a.em?' · dana darurat':''}</div></span><span class="r"><b class="${w.b[a.id]<0?'neg':''}">${esc(fmt(w.b[a.id],a.cur))}</b>${a.cur!==S.show?`<div class="sub">≈ ${esc(fmtS(toIDR(w.b[a.id],a.cur)))}</div>`:''}</span></button>`).join('');
+  else $('accList').innerHTML=S.accounts.map(a=>`<button class="it" type="button" data-acc="${esc(a.id)}">${avHTML(a)}<span><div class="nm">${esc(a.name)}</div><div class="sub">${ATYPE[a.type]} · ${a.cur}${a.cur==='EGP'&&w.b[a.id]>0?' · kurs Rp1 jt = E£'+per1jt(accRate(a.id)):''}${a.em?' · dana darurat':''}${w.b[a.id]<0?' · utang, tidak dihitung di saldo':''}</div></span><span class="r"><b class="${w.b[a.id]<0?'neg':''}">${esc(fmt(w.b[a.id],a.cur))}</b>${a.cur!==S.show?`<div class="sub">≈ ${esc(fmtS(toIDR(w.b[a.id],a.cur)))}</div>`:''}</span></button>`).join('');
   $('asList').innerHTML=S.assets.length?S.assets.map(x=>`<button class="it" type="button" data-as="${esc(x.id)}"><span class="av" style="background:${x.kind==='utang'?'#d2453b':x.kind==='emas'?'#e08a1e':'#0d7680'}">${esc(initials(KINDS[x.kind]))}</span><span><div class="nm">${esc(x.name)}</div><div class="sub">${KINDS[x.kind]} · ${x.c}</div></span><span class="r"><b class="${x.kind==='utang'?'neg':''}">${x.kind==='utang'?'−':''}${esc(fmt(x.a,x.c))}</b></span></button>`).join('')
     :'<div class="empty small">Belum ada. Tambahkan emas, investasi, atau utang.</div>'}
 
