@@ -148,6 +148,10 @@ dialog::backdrop{background:#0008}
 .accpick button small{display:block;color:var(--mute);font-size:12px}
 .accpick button[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:var(--limeInk)}
 .accpick button[aria-pressed=true] small{color:var(--limeInk)}
+.ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translate(-50%,-70px);width:44px;height:44px;border-radius:50%;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center;z-index:60;color:var(--green);pointer-events:none}
+.ptr svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.ptr.go{background:var(--lime);color:var(--limeInk)}
+.ptr.spin svg{animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:16px;display:flex;gap:12px;align-items:center;z-index:50;max-width:calc(100% - 32px);font-size:14px}
 .toast button{background:none;border:0;color:light-dark(#d4f78c,#2e8b3d);font-weight:700;min-height:32px}
 .toast[hidden]{display:none}
@@ -430,6 +434,7 @@ dialog::backdrop{background:#0008}
 </dialog>
 <dialog id="confirmDlg" class="modal"><p id="confirmMsg" style="margin-bottom:16px"></p><div class="rowx" style="justify-content:flex-end"><button class="btn ghost sm" id="cNo" type="button">Batal</button><button class="btn red sm" id="cYes" type="button">Ya, lanjut</button></div></dialog>
 
+<div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></div>
 <div class="toast" id="toast" hidden role="status"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>Urungkan</button></div>
 
 <script>
@@ -773,6 +778,17 @@ const VIEWS=['beranda','riwayat','statistik','akun','atur'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'beranda';
   VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('#nav a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
 addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
+// pull to refresh
+{const P=$('ptr'),TH=80;let y0=null,dy=0,busy=false;
+ const open=()=>[...document.querySelectorAll('dialog')].some(d=>d.open);
+ addEventListener('touchstart',e=>{if(busy||open()||scrollY>0||e.touches.length>1){y0=null;return}y0=e.touches[0].clientY;dy=0},{passive:true});
+ addEventListener('touchmove',e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;if(dy<=0||scrollY>0){P.style.transform='translate(-50%,-70px)';return}
+   const d=Math.min(dy*.5,110);P.style.transition='none';P.style.transform=`translate(-50%,${d-60}px) rotate(${d*3}deg)`;P.classList.toggle('go',dy*.5>=TH)},{passive:true});
+ addEventListener('touchend',async()=>{if(y0===null)return;y0=null;P.style.transition='transform .25s';
+   if(dy*.5>=TH){busy=true;P.style.transform='translate(-50%,20px)';P.classList.add('spin');
+     try{await fetch(location.pathname,{cache:'reload'});await fetch('manifest.json',{cache:'reload'})}catch(e){}
+     location.reload()}
+   else{P.style.transform='translate(-50%,-70px)';P.classList.remove('go')}},{passive:true});}
 route();render();
 }
 </script>
