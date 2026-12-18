@@ -50,6 +50,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .amt-big .dec{color:var(--mute)}
 .chip{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:5px 12px;font-size:13px;font-weight:600;background:light-dark(#e3f5d4,#22351f);color:var(--pos);margin-top:8px;text-decoration:none}
 .chip.bad{background:light-dark(#fbe2df,#3a1f1c);color:var(--red)}
+.wallet{position:relative;max-width:420px;margin:14px auto 0;text-align:left}
+.wback{position:absolute;left:3%;right:3%;top:0;bottom:0;border-radius:30px;background:linear-gradient(#3e2617,#2e1c10)}
+.wcard{position:absolute;left:8%;right:8%;height:170px;border-radius:18px;padding:10px 16px;color:#fff;border:0;text-align:left;font:inherit;box-shadow:0 -2px 10px #0004,inset 0 1px 0 #ffffff40;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden}
+.wcard::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#ffffff26,transparent 40%);pointer-events:none}
+.wcard .r1{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.wcard .nm{font-weight:800;font-size:17px;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:8px;align-items:center}
+.wcard .nm img{width:24px;height:24px;border-radius:6px;background:#fff;object-fit:contain}
+.wcard .ty{font-size:12px;font-weight:600;opacity:.85;white-space:nowrap;margin-top:1px}
+.wcard .bl{font-weight:700;font-size:16px;white-space:nowrap}
+.wfront{position:absolute;left:0;right:0;bottom:0;height:200px;filter:drop-shadow(0 -6px 10px #0005)}
+.wfront>svg{position:absolute;inset:0;width:100%;height:100%}
+.wtext{position:absolute;left:24px;right:80px;bottom:30px;color:#f6ece4}
+.wtext span{font-size:14px;opacity:.85}
+.wtext .amt-big{color:#fff;font-size:clamp(28px,8vw,40px)}.wtext .amt-big .cur,.wtext .amt-big .dec{color:#e6d3c3}
+.weye{position:absolute;right:22px;bottom:32px;width:52px;height:52px;border-radius:50%;border:0;background:#ffffff2e;color:#fff;display:grid;place-items:center;backdrop-filter:blur(4px)}
+.weye svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2}
 .qas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 6px}
 .qa{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;font-size:14px;font-weight:500;padding:0}
 .qa span.b{width:100%;height:50px;border-radius:25px;background:var(--card);display:grid;place-items:center;box-shadow:var(--shadow)}
@@ -176,8 +192,20 @@ dialog::backdrop{background:#0008}
   <div>
     <div class="balance">
       <button class="pill" id="pillRate" type="button"><i></i><span id="rateTxt"></span></button>
-      <p class="lbl" style="margin-top:12px">Total saldo semua akun</p>
-      <p class="amt-big" id="totBal"></p>
+      <div class="wallet" id="wallet">
+        <div class="wback"></div>
+        <div id="wcards"></div>
+        <div class="wfront" id="wfront">
+          <svg viewBox="0 0 360 200" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4630"/><stop offset="1" stop-color="#4a2e1d"/></linearGradient>
+            <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .18 0"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs>
+            <path id="wshape" d="M0 34 Q0 14 22 14 L80 14 Q120 14 150 44 Q180 70 210 44 Q240 14 280 14 L338 14 Q360 14 360 34 L360 172 Q360 200 332 200 L28 200 Q0 200 0 172 Z" fill="url(#lg)"/>
+            <use href="#wshape" filter="url(#grain)"/>
+            <path d="M10 38 Q10 24 26 24 L80 24 Q116 24 144 52 Q180 84 216 52 Q244 24 280 24 L334 24 Q350 24 350 38 L350 170 Q350 190 330 190 L30 190 Q10 190 10 170 Z" fill="none" stroke="#c9a27e" stroke-opacity=".55" stroke-width="1.6" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <div class="wtext"><span>Total saldo semua akun</span><p class="amt-big" id="totBal"></p></div>
+          <button class="weye" type="button" id="eyeBtn" aria-label="Sembunyikan saldo"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+      </div>
       <a class="chip" id="monthChip" href="#statistik"></a>
     </div>
     <div class="qas">
@@ -187,8 +215,6 @@ dialog::backdrop{background:#0008}
       
     </div>
 
-    <div class="sec"><h2>Akun & dompet</h2><a href="#akun">Atur ›</a></div>
-    <div class="accs" id="accStrip"></div>
 
     <div class="spend">
       <div class="row1">
@@ -603,11 +629,18 @@ function renderHome(){
   {const b=balances();let eb=0,ec=0;for(const a of S.accounts)if(a.cur==='EGP'&&b[a.id]>0){eb+=b[a.id];ec+=b[a.id]*accRate(a.id)}
    const hasFx=S.tx.some(t=>t.t==='tf'&&accBy(t.acc)?.cur!==accBy(t.to)?.cur);
    $('rateTxt').textContent=hasFx&&eb>0?'Kurs tukarmu Rp1 jt = E£'+per1jt(ec/eb):'Rp1 jt = E£'+per1jt(S.rate)}
-  const w=wealth();$('totBal').innerHTML=bigHTML(show(w.acc));
+  const w=wealth();$('totBal').innerHTML=S.hide?'<span class="cur">'+(S.show==='IDR'?'Rp':'E£')+'</span>••••••':bigHTML(show(w.acc));
+  {const n=S.accounts.length,G=44,T=12,top=i=>T+i*G,wt=n?top(n-1)+64:60;
+   $('wallet').style.height=(wt+200-14)+'px';$('wfront').style.top=wt+'px';$('wfront').style.height='auto';
+   $('wcards').innerHTML=S.accounts.map((a,i)=>{const br=BRANDS.find(x=>x[0].test((a.name||'').toLowerCase()));
+     const c1=br?br[2]:a.type==='tunai'?(a.cur==='IDR'?'#2e8b3d':'#1f6f43'):a.type==='bank'?'#1d3b6e':'#3a6fd8',ink=br?br[3]:'#fff';
+     return `<button class="wcard" type="button" data-hacc="${esc(a.id)}" style="top:${top(i)}px;background:linear-gradient(135deg,${c1},color-mix(in srgb,${c1} 70%,#000));color:${ink}">
+       <div class="r1"><span class="nm">${a.logo?`<img src="${esc(a.logo)}" alt="">`:''}${esc(a.name)}</span><span class="bl">${S.hide?'••••':esc(fmt(w.b[a.id],a.cur))}</span></div>
+       ${i===n-1?`<div class="ty">${ATYPE[a.type]} · ${a.cur}${a.em?' · dana darurat':''}</div>`:''}</button>`}).join('')||'<a class="wcard" href="#akun" style="top:12px;background:#1d3b6e;text-decoration:none">Tambah akun</a>'}
+  $('eyeBtn').setAttribute('aria-label',S.hide?'Tampilkan saldo':'Sembunyikan saldo');
   const m=ym(today()),s=monthStats(m),net=s.i-s.o;
   const chip=$('monthChip');chip.className='chip'+(net<0?' bad':'');
   chip.textContent=!s.i&&!s.o?'Belum ada catatan bulan ini':net>=0?'Sisa '+shortS(net)+' bulan ini'+(s.i?' ('+Math.round(net/s.i*100)+'%)':''):'Minus '+shortS(-net)+' bulan ini';
-  $('accStrip').innerHTML=S.accounts.map(a=>`<button class="acc" type="button" data-hacc="${esc(a.id)}"><div class="t">${avHTML(a,'s')}${ATYPE[a.type]} · ${a.cur}${a.em?' · darurat':''}</div><div class="nm" style="margin-top:8px">${esc(a.name)}</div><b class="${w.b[a.id]<0?'neg':''}">${esc(fmt(w.b[a.id],a.cur))}</b></button>`).join('');
   // spending card
   $('spLbl').textContent='Pengeluaran '+BULAN[+m.slice(5)-1];$('spAmt').textContent=fmtS(s.o);
   const days=[...Array(7)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-6+k);return ymd(d)});
@@ -845,6 +878,7 @@ $('toastUndo').onclick=()=>{$('toast').hidden=true;if(undoFn){const f=undoFn;und
 let yesFn=null;function ask(msg,fn){$('confirmMsg').textContent=msg;yesFn=fn;$('confirmDlg').showModal()}
 $('cNo').onclick=()=>$('confirmDlg').close();$('cYes').onclick=()=>{$('confirmDlg').close();if(yesFn)yesFn()};
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d&&d.id!=='entry')d.close()});
+$('eyeBtn').onclick=()=>{S.hide=!S.hide;persist();render()};
 $('curToggle').onclick=()=>{S.show=S.show==='IDR'?'EGP':'IDR';save('Ditampilkan dalam '+(S.show==='IDR'?'Rupiah':'Pound Mesir'))};
 $('pillRate').onclick=()=>{location.hash='atur';setTimeout(()=>$('sRate').focus(),60)};
 
@@ -869,11 +903,11 @@ const SKEY='keuangan-keluarga-sync';let SC=null;try{SC=JSON.parse(localStorage.g
 const saveSC=()=>{try{SC?localStorage.setItem(SKEY,JSON.stringify(SC)):localStorage.removeItem(SKEY)}catch(e){}};
 let syncing=false,again=false,sTm=null,sErr='';
 function syncSoon(){if(!SC)return;clearTimeout(sTm);sTm=setTimeout(()=>sync(),1200)}
-const payload=()=>{const o=JSON.parse(JSON.stringify(S));delete o.show;delete o.backupAt;return o};
+const payload=()=>{const o=JSON.parse(JSON.stringify(S));delete o.show;delete o.backupAt;delete o.hide;return o};
 async function call(state){const r=await fetch(SC.url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:SC.k,state})});
   const j=await r.json();if(!j.ok)throw new Error(j.error==='kunci'?'Kode keluarga salah':'Server menolak');return j.state||{}}
 function adopt(st){const m=merge(st,payload());const differs=JSON.stringify(m)!==JSON.stringify(merge(st,{}));
-  const keep={show:S.show,backupAt:S.backupAt};S=Object.assign(blank(),m,keep);P=snapMaps();LV++;persist();render();if(differs){dirty=true;syncSoon()}}
+  const keep={show:S.show,backupAt:S.backupAt,hide:S.hide};S=Object.assign(blank(),m,keep);P=snapMaps();LV++;persist();render();if(differs){dirty=true;syncSoon()}}
 async function sync(manual){if(!SC)return;if(syncing){again=true;return}syncing=true;sErr='';drawSync('Menyinkron…');const send=dirty||!SC.at;dirty=false;
   try{const st=await call(send?payload():null);adopt(st);SC.at=Date.now();saveSC();if(manual)toast('Tersinkron')}
   catch(e){dirty=dirty||send;sErr=e.message&&e.message.length<60?e.message:'Tidak bisa terhubung';if(manual)toast('Gagal sinkron: '+sErr)}
