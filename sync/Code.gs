@@ -28,7 +28,8 @@ function doPost(e) {
 function cek_(k) { return KUNCI && KUNCI !== 'GANTI-INI' && KUNCI.length >= 8 && k === KUNCI; }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-var SK = ['rate', 'people', 'months', 'mult', 'ret', 'budget'];
+// Semua pengaturan (kurs, anggota, foto anggota, anggaran, dll.) ikut, kecuali daftar di bawah.
+var BUKAN_SETELAN = { tx: 1, accounts: 1, assets: 1, del: 1, v: 1, su: 1 };
 function merge_(a, b) {
   var r = JSON.parse(JSON.stringify(a || {})), del = {}, k;
   [a && a.del, b && b.del].forEach(function (d) { for (k in (d || {})) del[k] = Math.max(del[k] || 0, d[k]); });
@@ -42,7 +43,7 @@ function merge_(a, b) {
     r[c] = list.filter(function (x) { return !(del[x.id] && del[x.id] >= (x.u || 0)); });
   });
   r.del = del;
-  if (b && (b.su || 0) > (r.su || 0)) { SK.forEach(function (k) { if (k in b) r[k] = b[k]; }); r.su = b.su; }
+  if (b && (b.su || 0) > (r.su || 0)) { for (k in b) if (!BUKAN_SETELAN[k]) r[k] = b[k]; r.su = b.su; }
   r.v = 2;
   return r;
 }

@@ -995,7 +995,10 @@ function syncSoon(){if(!SC)return;clearTimeout(sTm);sTm=setTimeout(()=>sync(),12
 const payload=()=>{const o=JSON.parse(JSON.stringify(S));delete o.show;delete o.backupAt;delete o.hide;return o};
 async function call(state){const r=await fetch(SC.url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:SC.k,state})});
   const j=await r.json();if(!j.ok)throw new Error(j.error==='kunci'?'Kode keluarga salah':'Server menolak');return j.state||{}}
+let oldSrv=false;
 function adopt(st){const m=merge(st,payload());const differs=JSON.stringify(m)!==JSON.stringify(merge(st,{}));
+  // old server script drops unknown settings such as photos: keep this phone's photos instead of losing them
+  oldSrv=!('photos' in st)&&Object.keys(S.photos||{}).length>0;if(oldSrv)m.photos=S.photos;
   const keep={show:S.show,backupAt:S.backupAt,hide:S.hide};S=Object.assign(blank(),m,keep);P=snapMaps();LV++;persist();render();if(differs){dirty=true;syncSoon()}}
 async function sync(manual){if(!SC)return;if(syncing){again=true;return}syncing=true;sErr='';drawSync('Menyinkron…');const send=dirty||!SC.at;dirty=false;
   try{const st=await call(send?payload():null);adopt(st);SC.at=Date.now();saveSC();if(manual)toast('Tersinkron')}
@@ -1008,7 +1011,7 @@ async function connect(url,k){SC={url,k};drawSync('Menghubungkan…');
     saveSC();await sync();toast(remote?'Terhubung, data keluarga dimuat':'Terhubung, data HP ini dikirim')}
   catch(e){SC=null;saveSC();drawSync();toast('Gagal terhubung: '+(e.message||'cek URL dan kode'))}}
 function drawSync(msg){const on=!!SC;$('syncForm').hidden=on;$('syncOn').hidden=!on;
-  $('syncStat').textContent=msg||(!on?'Belum tersambung. Data hanya ada di HP ini.':sErr?'Gagal sinkron terakhir: '+sErr:SC.at?'Tersambung. Terakhir sinkron '+new Date(SC.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'.':'Tersambung.')}
+  $('syncStat').textContent=msg||(!on?'Belum tersambung. Data hanya ada di HP ini.':sErr?'Gagal sinkron terakhir: '+sErr:SC.at?'Tersambung. Terakhir sinkron '+new Date(SC.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'.'+(oldSrv?' Foto anggota belum ikut tersinkron: perbarui skrip Google (Salin kode skrip, tempel, lalu Deploy versi baru).':''):'Tersambung.')}
 $('syncForm').onsubmit=e=>{e.preventDefault();const u=$('syUrl').value.trim(),k=$('syKey').value.trim();
   if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){toast('URL harus dari script.google.com');return}if(k.length<8){toast('Kode keluarga minimal 8 karakter');return}connect(u,k)};
 $('sySync').onclick=()=>sync(true);
