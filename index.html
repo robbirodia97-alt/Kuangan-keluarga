@@ -184,7 +184,7 @@ dialog::backdrop{background:#0008}
       <button class="qa on" type="button" data-new="out"><span class="b"><svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></span>Keluar</button>
       <button class="qa" type="button" data-new="in"><span class="b"><svg viewBox="0 0 24 24"><path d="M17 7L7 17M15 17H7V9"/></svg></span>Masuk</button>
       <button class="qa" type="button" data-new="tf"><span class="b"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg></span>Transfer</button>
-      <a class="qa" href="#akun" style="text-decoration:none"><span class="b"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>Akun</a>
+      <button class="qa" type="button" id="qaRefresh"><span class="b"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></span>Refresh</button>
     </div>
 
     <div class="sec"><h2>Akun & dompet</h2><a href="#akun">Atur ›</a></div>
@@ -781,6 +781,8 @@ function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.sl
   VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('#nav a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
 addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
 // pull to refresh
+async function doRefresh(){try{await fetch(location.pathname,{cache:'reload'});await fetch('manifest.json',{cache:'reload'})}catch(e){}location.reload()}
+$('qaRefresh').onclick=()=>{$('qaRefresh').querySelector('svg').style.animation='sp .8s linear infinite';doRefresh()};
 {const P=$('ptr'),TH=80;let y0=null,dy=0,busy=false;
  const open=()=>[...document.querySelectorAll('dialog')].some(d=>d.open);
  addEventListener('touchstart',e=>{if(busy||open()||scrollY>0||e.touches.length>1){y0=null;return}y0=e.touches[0].clientY;dy=0},{passive:true});
@@ -788,8 +790,7 @@ addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
    const d=Math.min(dy*.5,110);P.style.transition='none';P.style.transform=`translate(-50%,${d-60}px) rotate(${d*3}deg)`;P.classList.toggle('go',dy*.5>=TH)},{passive:true});
  addEventListener('touchend',async()=>{if(y0===null)return;y0=null;P.style.transition='transform .25s';
    if(dy*.5>=TH){busy=true;P.style.transform='translate(-50%,20px)';P.classList.add('spin');
-     try{await fetch(location.pathname,{cache:'reload'});await fetch('manifest.json',{cache:'reload'})}catch(e){}
-     location.reload()}
+     doRefresh()}
    else{P.style.transform='translate(-50%,-70px)';P.classList.remove('go')}},{passive:true});}
 route();render();
 }
